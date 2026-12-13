@@ -487,7 +487,20 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
         }
       );
       if (!resp.ok) {
-        show('Comment failed (' + resp.status + ').', 'error');
+        let upgrade = '';
+        try {
+          const err = await resp.json();
+          const detail = err && err.detail;
+          if (detail && detail.close_code === 4402) {
+            upgrade =
+              ' ' +
+              (detail.upgrade_path || 'Community import → Team Sync review → Enterprise e-sign') +
+              ' — see /checkout. Not DO-330 Certified or Part 11 certified.';
+          }
+        } catch {
+          /* ignore parse */
+        }
+        show('Comment failed (' + resp.status + ').' + upgrade, 'error');
         return;
       }
       if (reviewBodyEl) reviewBodyEl.value = '';
