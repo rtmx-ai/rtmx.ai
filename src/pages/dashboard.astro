@@ -73,6 +73,31 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
         <p class="field-help" id="dashboard-backlog-selected" data-testid="dashboard-backlog-selected" hidden></p>
       </div>
 
+      <div
+        class="account-card"
+        id="dashboard-review-card"
+        data-testid="dashboard-review-comments"
+        hidden
+      >
+        <h2 class="account-section-title">Review comments</h2>
+        <p class="field-help" id="dashboard-review-req" data-testid="dashboard-review-req"></p>
+        <ul class="org-list" id="dashboard-review-list" data-testid="dashboard-review-list"></ul>
+        <p class="field-help" id="dashboard-review-empty" data-testid="dashboard-review-empty" hidden>
+          No comments yet.
+        </p>
+        <label class="field-label" for="dashboard-review-body">Add a comment</label>
+        <textarea
+          id="dashboard-review-body"
+          data-testid="dashboard-review-body"
+          rows="3"
+          maxlength="4000"
+          placeholder="Visible to org members; stored as review metadata (not CRDT payload)."
+        ></textarea>
+        <button type="button" id="dashboard-review-submit" data-testid="dashboard-review-submit">
+          Post comment
+        </button>
+      </div>
+
       <nav class="account-nav" aria-label="Dashboard links">
         <a href="/account">Account</a>
         <a href="/checkout" data-testid="dashboard-checkout-cta">Start 14-day free trial</a>
@@ -155,6 +180,17 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
   .backlog-agent::before { content: 'in progress · '; color: var(--rtmx-text-dim); font-weight: 500; }
   .backlog-meta { font-size: 0.75rem; color: var(--rtmx-text-dim); }
   .backlog-id { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 600; }
+  #dashboard-review-body {
+    width: 100%; margin: 0.5rem 0; padding: 0.6rem 0.7rem;
+    border: 1px solid var(--rtmx-border); border-radius: 0.5rem;
+    background: var(--rtmx-bg); color: var(--rtmx-text); font: inherit; resize: vertical;
+  }
+  #dashboard-review-submit {
+    margin-top: 0.35rem; padding: 0.45rem 0.85rem; border-radius: 0.45rem;
+    border: 1px solid var(--rtmx-emerald); background: transparent;
+    color: var(--rtmx-emerald-light); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  #dashboard-review-submit:hover { background: color-mix(in srgb, var(--rtmx-emerald) 18%, transparent); }
 </style>
 
 <script define:vars={{ defaultServer }}>
@@ -179,6 +215,12 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
   const backlogListEl = document.getElementById('dashboard-backlog-list');
   const backlogEmptyEl = document.getElementById('dashboard-backlog-empty');
   const backlogSelectedEl = document.getElementById('dashboard-backlog-selected');
+  const reviewCardEl = document.getElementById('dashboard-review-card');
+  const reviewReqEl = document.getElementById('dashboard-review-req');
+  const reviewListEl = document.getElementById('dashboard-review-list');
+  const reviewEmptyEl = document.getElementById('dashboard-review-empty');
+  const reviewBodyEl = document.getElementById('dashboard-review-body');
+  const reviewSubmitEl = document.getElementById('dashboard-review-submit');
   const ovComplete = document.getElementById('ov-complete');
   const ovPartial = document.getElementById('ov-partial');
   const ovMissing = document.getElementById('ov-missing');
@@ -190,6 +232,8 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
   let orgs = [];
   /** @type {string | null} */
   let selectedOrgSlug = null;
+  /** @type {string | null} */
+  let selectedOrgId = null;
   /** @type {string | null} */
   let sessionToken = null;
   /** @type {{ org: string, room: string } | null} */
@@ -358,6 +402,7 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
         backlogSelectedEl.hidden = false;
         backlogSelectedEl.textContent = 'Selected: ' + (item.req_id || '');
         backlogSelectedEl.dataset.reqId = item.req_id || '';
+        void openReviewComments(item.req_id || '');
       });
       li.appendChild(btn);
       backlogListEl.appendChild(li);
@@ -368,6 +413,95 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
         backlogSelectedEl.dataset.reqId = selectedId;
       }
     }
+    if (selectedId) {
+      void openReviewComments(selectedId);
+    } else if (reviewCardEl) {
+      reviewCardEl.hidden = true;
+    }
+  }
+
+  /** REQ-MONO-082a: load/post review comments for the selected requirement. */
+  async function openReviewComments(reqId) {
+    if (!reviewCardEl || !reviewReqEl || !reviewListEl || !reviewEmptyEl) return;
+    if (!reqId || !selectedOrgId || !sessionToken) {
+      reviewCardEl.hidden = true;
+      return;
+    }
+    reviewCardEl.hidden = false;
+    reviewReqEl.textContent = reqId;
+    reviewCardEl.dataset.reqId = reqId;
+    reviewListEl.innerHTML = '';
+    try {
+      const resp = await fetch(
+        server +
+          '/orgs/' +
+          encodeURIComponent(selectedOrgId) +
+          '/requirements/' +
+          encodeURIComponent(reqId) +
+          '/comments',
+        { headers: { Authorization: 'Bearer ' + sessionToken } }
+      );
+      if (!resp.ok) {
+        reviewEmptyEl.hidden = false;
+        reviewEmptyEl.textContent = 'Could not load comments (' + resp.status + ').';
+        return;
+      }
+      const body = await resp.json();
+      const comments = Array.isArray(body.comments) ? body.comments : [];
+      reviewEmptyEl.hidden = comments.length > 0;
+      reviewEmptyEl.textContent = 'No comments yet.';
+      for (const c of comments) {
+        const li = document.createElement('li');
+        li.dataset.commentId = c.id || '';
+        li.textContent = (c.author_user_id || 'member') + ': ' + (c.body || '');
+        reviewListEl.appendChild(li);
+      }
+    } catch {
+      reviewEmptyEl.hidden = false;
+      reviewEmptyEl.textContent = 'Could not reach comments API.';
+    }
+  }
+
+  async function postReviewComment() {
+    const reqId = reviewCardEl && reviewCardEl.dataset.reqId;
+    const text = reviewBodyEl ? String(reviewBodyEl.value || '').trim() : '';
+    if (!reqId || !selectedOrgId || !sessionToken || !text) {
+      show('Select a requirement and enter a comment.', 'error');
+      return;
+    }
+    try {
+      const resp = await fetch(
+        server +
+          '/orgs/' +
+          encodeURIComponent(selectedOrgId) +
+          '/requirements/' +
+          encodeURIComponent(reqId) +
+          '/comments',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + sessionToken,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ body: text }),
+        }
+      );
+      if (!resp.ok) {
+        show('Comment failed (' + resp.status + ').', 'error');
+        return;
+      }
+      if (reviewBodyEl) reviewBodyEl.value = '';
+      show('Comment posted.');
+      await openReviewComments(reqId);
+    } catch {
+      show('Could not reach comments API.', 'error');
+    }
+  }
+
+  if (reviewSubmitEl) {
+    reviewSubmitEl.addEventListener('click', () => {
+      void postReviewComment();
+    });
   }
 
   /**
@@ -563,8 +697,11 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
 
   function selectOrg(org, token) {
     selectedOrgSlug = org.slug || org.id;
+    selectedOrgId = org.id || org.slug || null;
     renderOrgs(token);
     loadRooms(org, token);
+    const reqId = backlogSelectedEl && backlogSelectedEl.dataset.reqId;
+    if (reqId) void openReviewComments(reqId);
   }
 
   async function loadOrgs(token) {
