@@ -135,6 +135,20 @@ test.describe('Sync explainer (SITE-117)', () => {
     expect(cols.split(' ').length).toBeGreaterThanOrEqual(3);
   });
 
+  test('How it works remains readable under prefers-reduced-motion (MONO-035f)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/sync');
+    const demo = page.getByTestId('sync-collab-demo');
+    await expect(demo).toBeVisible();
+    await expect(demo.locator('[data-demo-stage]')).toHaveAttribute('data-phase', '5');
+    await expect(demo.locator('.sync-demo-line.visible').first()).toBeVisible();
+    await expect(demo).toContainText(/You|Cursor|Claude Code/i);
+    const lineOpacity = await demo.locator('.sync-demo-line').first().evaluate(
+      (el) => getComputedStyle(el).opacity,
+    );
+    expect(Number(lineOpacity)).toBe(1);
+  });
+
   test('stage has no nested VHS; CLI recording is separate (SITE-184/185, MONO-060a)', async ({ page }) => {
     await page.goto('/sync');
     const demo = page.getByTestId('sync-collab-demo');
