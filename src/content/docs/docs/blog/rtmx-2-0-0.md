@@ -33,4 +33,5 @@ rtmx version
 ```
 
 Lifecycle details: [Requirements lifecycle](/docs/reference/lifecycle).
+Broker trust model: [Verification Broker](/docs/guides/broker).
 Patterns: [Closed-loop verification](/docs/guides/patterns).

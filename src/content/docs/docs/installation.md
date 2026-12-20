@@ -13,6 +13,8 @@ Package install/upgrade hooks enable the broker when possible. If it is still
 missing, the first `rtmx verify` elevates once. Steady-state verify does not
 prompt for administrator credentials.
 
+Trust model, registration, and limits: [Verification Broker](/docs/guides/broker).
+
 ### macOS / Linux (Homebrew)
 
 ```bash

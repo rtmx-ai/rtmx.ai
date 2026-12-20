@@ -3,6 +3,9 @@ title: Architecture
 description: RTMX system architecture and design
 ---
 
+Verification trust path (signer, `rtmx-runner`, attestations):
+[Verification Broker](/docs/guides/broker).
+
 ## System Overview
 
 ```mermaid

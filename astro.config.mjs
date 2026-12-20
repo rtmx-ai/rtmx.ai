@@ -21,6 +21,7 @@ const docsRedirects = Object.fromEntries(
 		'blog',
 		'blog/back-to-basics',
 		'blog/show-hn-rtmx',
+		'guides/broker',
 		'guides/cli-reference',
 		'guides/compare',
 		'guides/configuration',
@@ -214,6 +215,7 @@ export default defineConfig({
 					label: 'Guides',
 					items: [
 						{ label: 'CLI Reference', slug: 'docs/guides/cli-reference' },
+						{ label: 'Verification Broker', slug: 'docs/guides/broker' },
 						{ label: 'Compare tools & MCPs', slug: 'docs/guides/compare' },
 						{ label: 'Test Markers', slug: 'docs/guides/markers' },
 						{ label: 'Dependencies', slug: 'docs/guides/dependencies' },

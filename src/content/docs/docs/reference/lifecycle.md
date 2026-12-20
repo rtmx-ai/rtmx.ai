@@ -57,8 +57,10 @@ rtmx verify
 rtmx status
 ```
 
-See [rtmx 2.0.0 — verification moat](/docs/blog/rtmx-2-0-0/) and the
+See [Verification Broker](/docs/guides/broker),
+[rtmx 2.0.0 — verification moat](/docs/blog/rtmx-2-0-0/), and the
 [GitHub release](https://github.com/rtmx-ai/rtmx/releases/tag/v2.0.0).
+Default attestation mode is advisory until you set `verify.attestation: required`.
 
 ## Dependency Management
 

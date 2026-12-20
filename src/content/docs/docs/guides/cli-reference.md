@@ -39,6 +39,8 @@ description: Complete command reference for RTMX CLI
 | Command | Description |
 |---------|-------------|
 | `rtmx from-tests` | Scan tests for requirement markers |
+| `rtmx verify` | Run tests and update status; `COMPLETE` needs a broker attestation in required mode |
+| `rtmx broker` | Install and manage the verification broker ([guide](/docs/guides/broker)) |
 | `rtmx bootstrap` | Generate RTM from tests, GitHub, or Jira |
 | `rtmx sync` | Join a Sync room, or sync tracker adapters (GitHub/Jira/…) |
 | `rtmx install` | Install prompts into AI agent configs |
@@ -163,6 +165,32 @@ The MCP server uses JSON-RPC over stdin/stdout. Configure your MCP client to lau
     }
   }
 }
+```
+
+### rtmx verify
+
+Run tests and update requirement status from the results. A results file
+(`--results`) never sets `COMPLETE` by itself. In required attestation
+mode, `COMPLETE` needs a signature from the [verification broker](/docs/guides/broker).
+
+```bash
+rtmx verify
+rtmx verify --update
+rtmx verify --results results.json --update
+rtmx verify --attest
+```
+
+### rtmx broker
+
+Install and manage the packaged verification broker. Details:
+[Verification Broker](/docs/guides/broker).
+
+```bash
+rtmx broker install
+rtmx broker status
+rtmx broker register -- go test ./...
+rtmx broker register --workspace
+rtmx broker upgrade
 ```
 
 ### rtmx docs
