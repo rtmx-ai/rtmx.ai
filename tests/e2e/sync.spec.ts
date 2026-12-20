@@ -135,6 +135,20 @@ test.describe('Sync explainer (SITE-117)', () => {
     expect(cols.split(' ').length).toBeGreaterThanOrEqual(3);
   });
 
+  test('Sync claims are agent-agnostic (SITE-140, MONO-035g)', async ({ page }) => {
+    await page.goto('/sync');
+    const root = page.getByTestId('sync-explainer');
+    await expect(root).toContainText(/any agent stack/i);
+    await expect(root).toContainText(/humans and agents/i);
+    const demo = page.getByTestId('sync-collab-demo');
+    await expect(demo.getByRole('heading', { name: /One backlog\. Any agent stack/i })).toBeVisible();
+    await expect(demo).toContainText(/different systems/i);
+    await expect(demo).toContainText(/Claude Code/i);
+    await expect(demo).toContainText(/Codex/i);
+    await expect(root).not.toContainText(/You vs Cursor/i);
+    await expect(root).not.toContainText(/Cursor-only/i);
+  });
+
   test('How it works remains readable under prefers-reduced-motion (MONO-035f)', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/sync');
