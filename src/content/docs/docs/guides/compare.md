@@ -20,6 +20,20 @@ Jira/Linear MCP.
 
 We do **not** claim to replace Jira/Linear as general project management.
 
+## RTMX vs Jama / DOORS
+
+RTMX brings speed and transparency where Jama and DOORS created data lock-in. RTMX does not claim feature parity with Jama or DOORS change boards.
+
+| Dimension | Jama / DOORS | RTMX |
+|-----------|--------------|------|
+| System of record | Proprietary ALM database | Git + RTM CSV / Markdown |
+| Portability | Vendor lock-in | File exit (ReqIF / CSV when import ships) |
+| Engineering loop | External CI bolted on | Markers + verify + attestation path |
+| Multi-writer | ALM locks / seats | Sync CRDT (Team) or Git collaboration |
+| Stakeholder sign-off | ALM boards | Sync Web baseline + Enterprise e-sign |
+
+Migration landing: [Leave Jama or DOORS](/docs/guides/migrate).
+
 ## RTMX vs Jira
 
 **What Jira does well:** Project management, sprint planning, team workflows, massive ecosystem of plugins.
