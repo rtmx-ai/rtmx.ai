@@ -41,8 +41,9 @@ description: Complete command reference for RTMX CLI
 | `rtmx from-tests` | Scan tests for requirement markers |
 | `rtmx verify` | Run tests and update status; `COMPLETE` needs a broker attestation in required mode |
 | `rtmx broker` | Install and manage the verification broker ([guide](/docs/guides/broker)) |
-| `rtmx bootstrap` | Generate RTM from tests, GitHub, or Jira |
-| `rtmx sync` | Join a Sync room, or sync tracker adapters (GitHub/Jira/…) |
+| `rtmx bootstrap` | One-shot import of an RTM from tests or PM adapters |
+| `rtmx sync` | Ongoing collaboration: Sync rooms or tracker adapters |
+| `rtmx migrate` | Python-to-Go compatibility check only |
 | `rtmx install` | Install prompts into AI agent configs |
 | `rtmx makefile` | Generate Makefile targets |
 | `rtmx mcp-server` | Start MCP server for AI agent integration |
@@ -108,10 +109,34 @@ rtmx deps --all                     # Show full dependency graph
 rtmx deps --critical-path           # Show critical path
 ```
 
+## Command IA
+
+`rtmx bootstrap` is a one-shot import. `rtmx sync` is ongoing CRDT or
+tracker collaboration. `rtmx migrate` is the Python-to-Go compatibility
+check. Those verbs are not synonyms. ReqIF / Jama / DOORS file import,
+when it ships, belongs on `bootstrap`, not on `sync` or `migrate`.
+
+This distinction is the command IA recorded for REQ-MONO-078e and mapped
+in the monorepo PRD crosswalk (`system/features/gtm-jama-doors/PRD_CROSSWALK.md`,
+command IA row).
+
+### rtmx bootstrap
+
+One-shot import from tests or project-management adapters:
+
+```bash
+rtmx bootstrap --from-tests
+rtmx bootstrap --from-github
+rtmx bootstrap --from-jira
+```
+
+Use `rtmx sync` after the RTM exists when you need ongoing collaboration.
+
 ### rtmx sync
 
 Join a **RTMX Sync** room (managed, self-managed, or air-gapped) after
-`rtmx login`, or synchronize with optional tracker adapters:
+`rtmx login`, or keep optional tracker adapters in sync. This is ongoing
+collaboration, not a one-shot import (`rtmx bootstrap`):
 
 ```bash
 rtmx sync                 # Join the configured Sync room
@@ -121,7 +146,17 @@ rtmx sync --dry-run       # Preview adapter changes without applying
 ```
 
 Hosted Sync rooms are the multiplayer product surface; adapters remain optional
-bridges for teams that still import from GitHub, Jira, or other trackers.
+bridges for teams that still collaborate with GitHub, Jira, or other trackers.
+
+### rtmx migrate
+
+Python-to-Go project compatibility only. Not an ALM import and not Sync:
+
+```bash
+rtmx migrate
+rtmx migrate --check
+rtmx migrate --fix
+```
 
 ### rtmx serve
 
