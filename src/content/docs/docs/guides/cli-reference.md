@@ -214,12 +214,29 @@ Run tests and update requirement status from the results. A results file
 (`--results`) never sets `COMPLETE` by itself. In required attestation
 mode, `COMPLETE` needs a signature from the [verification broker](/docs/guides/broker).
 
+`rtmx from-tests` is multi-language marker scanning and already ships for
+Go, Rust, Java, and other languages. Closed-loop CI for those languages
+feeds industry reports into the same `verify --results` path. Do not treat
+the loop as Python-only.
+
 ```bash
 rtmx verify
 rtmx verify --update
 rtmx verify --results results.json --update
+rtmx verify --results junit.xml --update          # Java / JUnit XML
+rtmx verify --results ctrf.json --update           # CTRF JSON
+go test -json ./... > gotest.json
+rtmx verify --results gotest.json --update         # saved go test -json
 rtmx verify --attest
 ```
+
+JUnit cases bind through a `req_id` property. CTRF uses `extra.req_id` or a
+`REQ-*` tag. A saved `go test -json` stream maps `REQ-*` markers in test
+output. Empty or all-skipped suites fail closed.
+
+Industry reports stay on `rtmx verify --results`. The optional
+`ingest-results` alias is not shipped. If it is added later, it wraps the
+same code path and does not fork ingest behavior.
 
 ### rtmx broker
 
