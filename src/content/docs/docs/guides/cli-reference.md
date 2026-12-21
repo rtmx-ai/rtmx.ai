@@ -11,7 +11,7 @@ description: Complete command reference for RTMX CLI
 | `rtmx init` | Minimal setup (config and RTM database only) |
 | `rtmx status` | Show completion progress (`-v`, `-vv`, `-vvv` for detail) |
 | `rtmx backlog` | Show prioritized incomplete requirements |
-| `rtmx health` | Run integration health checks |
+| `rtmx health` | Run integration health checks (`--rollup` requires Team or Enterprise) |
 | `rtmx config` | Show or validate configuration |
 | `rtmx login` | Sign in to managed Sync (browser + localhost loopback) |
 | `rtmx auth status` | Show stored managed/OIDC session |
@@ -97,7 +97,13 @@ Run integration health checks:
 rtmx health              # Standard output
 rtmx health --format ci  # CI-friendly output
 rtmx health --fix        # Auto-fix issues where possible
+rtmx health --rollup     # Multi-repo rollup; Team or Enterprise
 ```
+
+Local `rtmx health` stays Community-capable (entitlement-v1 `never_gates`).
+`rtmx health --rollup` aggregates immediate linked repositories and requires
+Team or Enterprise entitlement. Local `rtmx move` and `rtmx clone` remain
+Community-capable. See [Cross-repo links](/docs/guides/crossrepo).
 
 ### rtmx deps
 

@@ -216,6 +216,7 @@ export default defineConfig({
 					label: 'Guides',
 					items: [
 						{ label: 'CLI Reference', slug: 'docs/guides/cli-reference' },
+						{ label: 'Cross-repo links', slug: 'docs/guides/crossrepo' },
 						{ label: 'Verification Broker', slug: 'docs/guides/broker' },
 						{ label: 'Compare tools & MCPs', slug: 'docs/guides/compare' },
 						{ label: 'Leave Jama or DOORS', slug: 'docs/guides/migrate' },

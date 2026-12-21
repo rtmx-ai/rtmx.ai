@@ -20,8 +20,10 @@ Published claims follow the delivery gates in the monorepo PRD crosswalk.
   are shipped for entitled orgs.
 - File interchange (ReqIF 1.2 and Jama/DOORS CSV) is the intended exit
   path. Live bidirectional Jama or DOORS SaaS sync is out of scope.
-- Offline Git CSV merge driver and cross-repo Sync health rollups are
-  not claimed here.
+- Offline Git CSV merge driver is not claimed here.
+- Cross-repo Sync health rollups (`rtmx health --rollup`) require Team or Enterprise.
+  Local `rtmx health`, `move`, and `clone` remain Community-capable.
+  See [Cross-repo links](/docs/guides/crossrepo).
 - A DO-330 TQL-5 Qualification Kit for program credit is not offered
   until that kit ships. This page does not claim product certification.
 

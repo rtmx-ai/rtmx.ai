@@ -73,6 +73,9 @@ rtmx bootstrap          # Generate RTM from tests, GitHub, or Jira
 - **Git-native audit trail** — every change versioned, branched, and reviewable
 - **Low overhead** — no dedicated admin for local RTM
 - **Scalable** — works for a single repo or across an organization
+- **Multi-repo rollups** — `rtmx health --rollup` requires Team or Enterprise;
+  local `rtmx health`, `move`, and `clone` stay Community-capable
+  ([Cross-repo links](/docs/guides/crossrepo))
 
 ## Next Steps
 
