@@ -192,6 +192,45 @@ test('brew install rtmx-ai/tap/rtmx works on a clean machine (SITE-029d)', async
   }
 });
 
+async function latestReleaseTag(): Promise<string> {
+  const res = await fetch('https://github.com/rtmx-ai/rtmx/releases/latest', {
+    redirect: 'follow',
+  });
+  expect(res.ok, `latest release ${res.status}`).toBeTruthy();
+  const tag = res.url.match(/\/releases\/tag\/(v\d+\.\d+\.\d+)$/)?.[1] ?? '';
+  expect(tag, `latest release url ${res.url}`).toMatch(/^v\d+\.\d+\.\d+$/);
+  return tag;
+}
+
+test('A tagged rtmx release exists (SITE-029e)', async () => {
+  const tag = await latestReleaseTag();
+  expect(tag).toMatch(/^v\d+\.\d+\.\d+$/);
+});
+
+test('Show HN post links to GitHub releases (SITE-029e)', async () => {
+  const blog = path.join(siteRoot, 'src/content/docs/docs/blog/show-hn-rtmx.md');
+  const body = fs.readFileSync(blog, 'utf8');
+  expect(body).toContain('https://github.com/rtmx-ai/rtmx/releases');
+  const live = await fetch('https://rtmx.ai/docs/blog/show-hn-rtmx/');
+  expect(live.ok, `live Show HN post ${live.status}`).toBeTruthy();
+  const html = await live.text();
+  expect(html).toContain('https://github.com/rtmx-ai/rtmx/releases');
+});
+
+test('A tagged release exists matching the post version (SITE-029e)', async () => {
+  const tag = await latestReleaseTag();
+  const formula = await readHomebrewFormula();
+  const version = formula.match(/^\s*version "([^"]+)"/m)?.[1] ?? '';
+  expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+  expect(tag).toBe(`v${version}`);
+  const blog = fs.readFileSync(
+    path.join(siteRoot, 'src/content/docs/docs/blog/show-hn-rtmx.md'),
+    'utf8',
+  );
+  expect(blog).toMatch(/brew install rtmx-ai\/tap\/rtmx/);
+  expect(blog).toContain('https://github.com/rtmx-ai/rtmx/releases');
+});
+
 test('landing page embeds product demo video (SITE-018)', async ({ page }) => {
   await page.goto('/');
   const video = page.getByTestId('product-demo-video');
