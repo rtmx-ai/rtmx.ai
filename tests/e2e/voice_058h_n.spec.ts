@@ -118,3 +118,26 @@ test('About page OSS vs commercial Sync carve-out (SITE-169)', async ({ page }) 
   await expect(oss).toContainText(/RTMX Sync/i);
   await expect(oss).toContainText(/commercial/i);
 });
+
+test('Checkout kicker uses Start Sync trial not Purchase (SITE-167)', async ({ page }) => {
+  await page.goto('/checkout');
+  const kick = page.getByTestId('checkout-kicker');
+  await expect(kick).toBeVisible();
+  await expect(kick).toHaveText(/Start Sync trial/i);
+  await expect(kick).not.toHaveText(/Purchase/i);
+});
+
+test('Checkout paid path still names Stripe Checkout (SITE-167)', async ({ page }) => {
+  await page.goto('/checkout');
+  await expect(page.locator('.license-subtitle')).toContainText(/buy seats after trial/i);
+  await expect(page.locator('#checkout-cta-label')).toContainText(/Stripe Checkout/i);
+});
+
+test('Align checkout kicker with trial funnel (SITE-167)', async ({ page }) => {
+  await page.goto('/checkout');
+  const kick = page.getByTestId('checkout-kicker');
+  await expect(kick).toHaveText(/Start Sync trial/i);
+  await expect(kick).not.toHaveText(/Purchase/i);
+  await expect(page.locator('.license-subtitle')).toContainText(/14-day Team trial/i);
+  await expect(page.locator('#checkout-cta-label')).toContainText(/Stripe Checkout/i);
+});
