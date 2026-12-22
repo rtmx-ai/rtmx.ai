@@ -313,4 +313,134 @@ test.describe('header session chrome', () => {
     await expect(chrome.getByRole('link', { name: 'Sign in' })).toBeVisible({ timeout: 10000 });
     await expect(chrome.getByTestId('session-identity')).toBeHidden();
   });
+
+  test('graceful session expiry (SITE-134)', async ({ page }) => {
+    let meAuth = '';
+    await page.route('**/auth/me', async (route) => {
+      meAuth = route.request().headers()['authorization'] ?? '';
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          tier: 'free',
+        }),
+      });
+    });
+    await page.addInitScript(() => {
+      (window as unknown as { __sessionCleared?: number }).__sessionCleared = 0;
+      window.addEventListener('rtmx:session-cleared', () => {
+        const w = window as unknown as { __sessionCleared?: number };
+        w.__sessionCleared = (w.__sessionCleared ?? 0) + 1;
+      });
+      if (!sessionStorage.getItem('rtmx.e2e.seeded')) {
+        sessionStorage.setItem('rtmx.e2e.seeded', '1');
+        sessionStorage.setItem(
+          'rtmx.session',
+          JSON.stringify({
+            token: 'valid-token',
+            email: 'buyer@example.com',
+            display_name: 'Buyer Example',
+          }),
+        );
+      }
+    });
+    await page.goto('/pricing');
+    await expect(page.getByTestId('session-identity')).toHaveText('Buyer Example');
+    expect(meAuth).toBe('Bearer valid-token');
+
+    await page.unroute('**/auth/me');
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Unauthorized' }),
+      });
+    });
+    await page.route('**/auth/login/**', async (route) => {
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          detail: { error: 'login_required', silent_supported: false, provider: 'github' },
+        }),
+      });
+    });
+    await page.evaluate(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({
+          token: 'expired-token',
+          email: 'stale@example.com',
+          display_name: 'Stale User',
+        }),
+      );
+    });
+    await page.reload();
+    const chrome = page.getByTestId('session-chrome');
+    await expect(chrome.getByRole('link', { name: 'Sign in' })).toBeVisible();
+    await expect(chrome.getByTestId('session-identity')).toBeHidden();
+    expect(await page.evaluate(() => sessionStorage.getItem('rtmx.session'))).toBeNull();
+    expect(
+      await page.evaluate(() => (window as unknown as { __sessionCleared?: number }).__sessionCleared),
+    ).toBeGreaterThan(0);
+
+    let meCalls = 0;
+    await page.unroute('**/auth/me');
+    await page.route('**/auth/me', async (route) => {
+      meCalls += 1;
+      if (meCalls > 1) {
+        await route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: 'Unauthorized' }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          tier: 'free',
+        }),
+      });
+    });
+    await page.route('**/orgs', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: 'Unauthorized' }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+    await page.evaluate(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({
+          token: 'stale-for-orgs',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+        }),
+      );
+    });
+    await page.goto('/checkout?tab=team');
+    const message = page.locator('#checkout-message');
+    await expect(message).toContainText('Your session ended');
+    await expect(message.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    await expect(message).not.toContainText('Sign out and sign in again');
+    await expect(message).toHaveClass(/is-info/);
+
+    const checkoutChrome = page.getByTestId('session-chrome');
+    await expect(checkoutChrome.getByRole('link', { name: 'Sign in' })).toBeVisible({ timeout: 10000 });
+    await expect(checkoutChrome.getByTestId('session-identity')).toBeHidden();
+    expect(await page.evaluate(() => sessionStorage.getItem('rtmx.session'))).toBeNull();
+  });
 });
