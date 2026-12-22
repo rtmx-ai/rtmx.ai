@@ -32,7 +32,10 @@ hash. `rtmx verify --results` alone cannot set `COMPLETE`. Default
 `verify.attestation` is still **advisory**: unattested `COMPLETE` is
 reported with a warning. Set `verify.attestation: required` (or the
 matching environment) when `status` should count unattested rows as
-`PARTIAL`. Flipping the product default is tracked separately
+`PARTIAL`. The next major release will default `verify.attestation` to
+`required`. This minor release keeps advisory as the default so status
+and health continue to report the unattested count. After that flip,
+set `verify.attestation: advisory` to restore the earlier behavior
 (`REQ-MONO-072j`).
 
 ## How a verify run works

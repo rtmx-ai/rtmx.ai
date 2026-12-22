@@ -61,6 +61,9 @@ See [Verification Broker](/docs/guides/broker),
 [rtmx 2.0.0 — verification moat](/docs/blog/rtmx-2-0-0/), and the
 [GitHub release](https://github.com/rtmx-ai/rtmx/releases/tag/v2.0.0).
 Default attestation mode is advisory until you set `verify.attestation: required`.
+The next major release will default `verify.attestation` to `required`.
+This minor release keeps the advisory default so status and health keep
+reporting the unattested count.
 
 ## Dependency Management
 
