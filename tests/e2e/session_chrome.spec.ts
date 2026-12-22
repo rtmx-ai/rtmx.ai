@@ -443,4 +443,127 @@ test.describe('header session chrome', () => {
     await expect(checkoutChrome.getByTestId('session-identity')).toBeHidden();
     expect(await page.evaluate(() => sessionStorage.getItem('rtmx.session'))).toBeNull();
   });
+
+  test('silent oauth reauth (SITE-135)', async ({ page }) => {
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Unauthorized' }),
+      });
+    });
+    const loginUrls: string[] = [];
+    await page.route('**/auth/login/**', async (route) => {
+      loginUrls.push(route.request().url());
+      const url = route.request().url();
+      if (url.includes('prompt=none') && url.includes('/microsoft')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            authorization_url: 'http://localhost:4321/pricing?silent=1',
+            state: 'x',
+            provider: 'microsoft',
+            silent_supported: true,
+            prompt: 'none',
+            next: '/pricing',
+          }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          detail: { error: 'login_required', silent_supported: false },
+        }),
+      });
+    });
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem('rtmx.e2e.seeded')) {
+        sessionStorage.setItem('rtmx.e2e.seeded', '1');
+        sessionStorage.setItem(
+          'rtmx.session',
+          JSON.stringify({
+            token: 'expired-token',
+            email: 'buyer@gmail.com',
+            display_name: 'Buyer',
+          }),
+        );
+        sessionStorage.setItem('rtmx.oauth.provider', 'microsoft');
+      }
+    });
+    await page.goto('/pricing');
+    await expect.poll(() => loginUrls.some((u) => u.includes('prompt=none'))).toBe(true);
+    expect(loginUrls[0]).toContain('/auth/login/microsoft');
+    expect(loginUrls[0]).toContain('prompt=none');
+    await expect(page).toHaveURL(/\/pricing\?silent=1/);
+    expect(await page.evaluate(() => sessionStorage.getItem('rtmx.oauth.silent_attempted'))).toBe('1');
+
+    await page.unroute('**/auth/login/**');
+    const fallbackUrls: string[] = [];
+    await page.route('**/auth/login/**', async (route) => {
+      fallbackUrls.push(route.request().url());
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          detail: { error: 'login_required', silent_supported: false, provider: 'github' },
+        }),
+      });
+    });
+    await page.evaluate(() => {
+      sessionStorage.removeItem('rtmx.oauth.silent_attempted');
+      sessionStorage.setItem('rtmx.oauth.provider', 'github');
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({
+          token: 'expired-token',
+          email: 'buyer@example.com',
+          display_name: 'Buyer',
+        }),
+      );
+    });
+    await page.goto('/pricing');
+    const chrome = page.getByTestId('session-chrome');
+    await expect(chrome.getByRole('link', { name: 'Sign in' })).toBeVisible();
+    await expect(chrome.getByTestId('session-identity')).toBeHidden();
+    expect(await page.evaluate(() => sessionStorage.getItem('rtmx.session'))).toBeNull();
+    expect(fallbackUrls.some((u) => u.includes('/auth/login/github'))).toBe(true);
+
+    await page.route('**/auth/callback/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          session_token: 'restored-token',
+          email: 'buyer@example.com',
+          display_name: 'Buyer',
+          user_id: 'u1',
+          next: '/pricing',
+        }),
+      });
+    });
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer',
+          tier: 'free',
+        }),
+      });
+    });
+    await page.evaluate(() => {
+      sessionStorage.setItem('rtmx.oauth.silent_attempted', '1');
+      sessionStorage.setItem('rtmx.oauth.provider', 'google');
+      sessionStorage.setItem('rtmx.oauth.next', '/pricing');
+    });
+    await page.goto('/auth/callback?code=silent-code&state=silent-state');
+    await expect(page).toHaveURL(/\/pricing\/?$/);
+    expect(await page.evaluate(() => sessionStorage.getItem('rtmx.oauth.silent_attempted'))).toBeNull();
+    expect(await page.evaluate(() => sessionStorage.getItem('rtmx.session'))).toContain('restored-token');
+  });
 });
