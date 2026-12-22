@@ -62,3 +62,33 @@ test.describe('Site voice P1 (SITE-166–172)', () => {
     }
   });
 });
+
+test('Enterprise hero H1 and lede name RTMX Sync (SITE-171)', async ({ page }) => {
+  await page.goto('/enterprise');
+  const hero = page.locator('.enterprise-hero');
+  await expect(hero.getByRole('heading', { level: 1 })).toContainText(/RTMX Sync/i);
+  await expect(hero.locator('.hero-subtitle')).toContainText(/Sync/i);
+  await expect(hero.locator('.hero-subtitle')).toContainText(
+    /defense contractors and government agencies/i,
+  );
+});
+
+test('Enterprise compliance body stays defense and government specific (SITE-171)', async ({
+  page,
+}) => {
+  await page.goto('/enterprise');
+  await expect(page.getByRole('heading', { name: 'FedRAMP Authorization Roadmap' })).toBeVisible();
+  await expect(page.getByTestId('fedramp-honesty-note')).toContainText(/FedRAMP Moderate and DoD IL4\/IL5/);
+  await expect(page.getByRole('heading', { name: 'CMMC 2.0 (roadmap)' })).toBeVisible();
+  await expect(page.getByTestId('cmmc-roadmap')).toContainText(/defense contractors/i);
+  await expect(page.locator('body')).not.toContainText(/Requirements Management/i);
+});
+
+test('Enterprise H1 names Sync (SITE-171)', async ({ page }) => {
+  await page.goto('/enterprise');
+  const hero = page.locator('.enterprise-hero');
+  await expect(hero.getByRole('heading', { level: 1 })).toContainText(/RTMX Sync/i);
+  await expect(hero.locator('.hero-subtitle')).toContainText(/Sync/i);
+  await expect(page.getByRole('heading', { name: 'FedRAMP Authorization Roadmap' })).toBeVisible();
+  await expect(page.getByTestId('cmmc-roadmap')).toContainText(/defense contractors/i);
+});
