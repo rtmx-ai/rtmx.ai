@@ -92,3 +92,29 @@ test('Enterprise H1 names Sync (SITE-171)', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'FedRAMP Authorization Roadmap' })).toBeVisible();
   await expect(page.getByTestId('cmmc-roadmap')).toContainText(/defense contractors/i);
 });
+
+test('About OSS claim is scoped to the rtmx CLI (SITE-169)', async ({ page }) => {
+  await page.goto('/about');
+  const oss = page.getByTestId('about-oss');
+  await expect(oss).toContainText(/rtmx CLI/i);
+  await expect(oss).toContainText(/Apache 2\.0/i);
+  await expect(oss).toContainText(/open source/i);
+});
+
+test('About names managed RTMX Sync as a commercial service (SITE-169)', async ({ page }) => {
+  await page.goto('/about');
+  const oss = page.getByTestId('about-oss');
+  await expect(oss).toContainText(/Managed/i);
+  await expect(oss).toContainText(/RTMX Sync/i);
+  await expect(oss).toContainText(/commercial/i);
+});
+
+test('About page OSS vs commercial Sync carve-out (SITE-169)', async ({ page }) => {
+  await page.goto('/about');
+  const oss = page.getByTestId('about-oss');
+  await expect(oss).toContainText(/rtmx CLI/i);
+  await expect(oss).toContainText(/Apache 2\.0/i);
+  await expect(oss).toContainText(/Managed/i);
+  await expect(oss).toContainText(/RTMX Sync/i);
+  await expect(oss).toContainText(/commercial/i);
+});
