@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -257,6 +257,111 @@ test('Blog post published and accessible (SITE-029g)', async () => {
   const live = await fetch('https://rtmx.ai/docs/blog/show-hn-rtmx/');
   expect(live.ok, `canonical Show HN path ${live.status}`).toBeTruthy();
   expect(await live.text()).toContain(SHOW_HN_TITLE);
+});
+
+const PUBLIC_RTMX_ASSET_BASE =
+  'https://raw.githubusercontent.com/rtmx-ai/rtmx/main/docs/assets';
+
+const LAUNCH_MEDIA_ASSETS = [
+  'rtmx-workflow.gif',
+  'rtmx-commands.gif',
+  'rtmx-mcp-setup.gif',
+  'rtmx-agent-loop.gif',
+  'rtmx-status.png',
+  'rtmx-backlog.png',
+  'rtmx-health.png',
+] as const;
+
+test('Launch media assets are committed on public rtmx main (SITE-029h)', async () => {
+  for (const name of LAUNCH_MEDIA_ASSETS) {
+    const url = `${PUBLIC_RTMX_ASSET_BASE}/${name}`;
+    const res = await fetch(url);
+    expect(res.ok, `committed asset ${name} ${res.status}`).toBeTruthy();
+    const bytes = Buffer.from(await res.arrayBuffer());
+    expect(bytes.length, `${name} size`).toBeGreaterThan(5_000);
+  }
+});
+
+function imageDimensions(name: string, bytes: Buffer): { width: number; height: number } {
+  if (name.endsWith('.gif')) {
+    expect(bytes.subarray(0, 6).toString('ascii'), `${name} magic`).toMatch(/^GIF8[79]a$/);
+    return {
+      width: bytes.readUInt16LE(6),
+      height: bytes.readUInt16LE(8),
+    };
+  }
+  expect(bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), `${name} PNG magic`).toBeTruthy();
+  return {
+    width: bytes.readUInt32BE(16),
+    height: bytes.readUInt32BE(20),
+  };
+}
+
+test('Launch media assets decode as images with nonzero dimensions (SITE-029h)', async () => {
+  for (const name of LAUNCH_MEDIA_ASSETS) {
+    const res = await fetch(`${PUBLIC_RTMX_ASSET_BASE}/${name}`);
+    expect(res.ok, `renderable asset ${name} ${res.status}`).toBeTruthy();
+    const contentType = res.headers.get('content-type') ?? '';
+    expect(contentType, `${name} content-type`).toMatch(name.endsWith('.gif') ? /image\/gif/ : /image\/png/);
+    const bytes = Buffer.from(await res.arrayBuffer());
+    const { width, height } = imageDimensions(name, bytes);
+    expect(width, `${name} width`).toBeGreaterThan(100);
+    expect(height, `${name} height`).toBeGreaterThan(100);
+  }
+});
+
+const README_RENDERED_GIFS = [
+  { alt: 'RTMX workflow', file: 'rtmx-workflow.gif' },
+  { alt: 'RTMX commands', file: 'rtmx-commands.gif' },
+  { alt: 'RTMX MCP agent session', file: 'rtmx-mcp-setup.gif' },
+] as const;
+
+async function renderedGifWidth(page: Page, file: string): Promise<number> {
+  const url = `${PUBLIC_RTMX_ASSET_BASE}/${file}`;
+  await page.setContent(`<!doctype html><img id="launch-gif" alt="${file}" src="${url}">`);
+  const img = page.locator('#launch-gif');
+  await expect
+    .poll(async () => img.evaluate((el: HTMLImageElement) => el.naturalWidth), {
+      message: `${file} naturalWidth`,
+      timeout: 15_000,
+    })
+    .toBeGreaterThan(100);
+  return img.evaluate((el: HTMLImageElement) => el.naturalWidth);
+}
+
+async function githubReadmeHtml(): Promise<string> {
+  const res = await fetch('https://github.com/rtmx-ai/rtmx', {
+    headers: { 'user-agent': 'rtmx-site-launch-check' },
+  });
+  expect(res.ok, `GitHub README ${res.status}`).toBeTruthy();
+  return await res.text();
+}
+
+test('GitHub README renders the launch GIFs (SITE-029h)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const html = await githubReadmeHtml();
+  for (const gif of README_RENDERED_GIFS) {
+    expect(html, gif.file).toContain(gif.file);
+    expect(html).toContain(`alt="${gif.alt}"`);
+    expect(await renderedGifWidth(page, gif.file), gif.file).toBeGreaterThan(100);
+  }
+});
+
+test('All media assets committed and rendering (SITE-029h)', async ({ page }) => {
+  test.setTimeout(60_000);
+  for (const name of LAUNCH_MEDIA_ASSETS) {
+    const res = await fetch(`${PUBLIC_RTMX_ASSET_BASE}/${name}`);
+    expect(res.ok, `committed asset ${name} ${res.status}`).toBeTruthy();
+    const bytes = Buffer.from(await res.arrayBuffer());
+    const { width, height } = imageDimensions(name, bytes);
+    expect(width, `${name} width`).toBeGreaterThan(100);
+    expect(height, `${name} height`).toBeGreaterThan(100);
+  }
+  const html = await githubReadmeHtml();
+  for (const gif of README_RENDERED_GIFS) {
+    expect(html, gif.file).toContain(gif.file);
+    expect(await renderedGifWidth(page, gif.file), gif.file).toBeGreaterThan(100);
+  }
 });
 
 test('landing page embeds product demo video (SITE-018)', async ({ page }) => {
