@@ -15,6 +15,6 @@ rtmx.ai/src/content/docs/docs/guides/for-developers.md (and related broken relat
 
 ## Acceptance Criteria
 
-1. [ ] Opener allows local CLI RTM and optional hosted Sync multiplayer.
-2. [ ] Broken pre-/docs links fixed to /docs/... paths.
-3. [ ] Tone no longer contradicts homepage Sync thesis.
+1. [x] Opener allows local CLI RTM and optional hosted Sync multiplayer.
+2. [x] Broken pre-/docs links fixed to /docs/... paths.
+3. [x] Tone no longer contradicts homepage Sync thesis.

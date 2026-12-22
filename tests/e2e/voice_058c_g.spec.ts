@@ -55,13 +55,37 @@ test.describe('Site voice P0 (SITE-161–165)', () => {
   test('for-developers allows Sync and uses /docs links (SITE-165)', async ({
     page,
   }) => {
+    await page.goto('/');
+    await expect(page.locator('body')).toContainText(/RTMX Sync is the live room/i);
     const resp = await page.goto('/docs/guides/for-developers');
     expect(resp?.status()).toBe(200);
     const main = page.locator('main');
     await expect(main).toContainText(/RTMX Sync/i);
+    await expect(main).toContainText(/hosted/i);
+    await expect(main).toContainText(/Optional Sync/i);
     await expect(main).not.toContainText(/No SaaS dependency/i);
     await expect(main).not.toContainText(/no SaaS logins/i);
     const install = main.getByRole('link', { name: /Installation/i }).first();
     await expect(install).toHaveAttribute('href', /\/docs\/installation/);
+    await expect(main.getByRole('link', { name: /CLI Reference/i })).toHaveAttribute(
+      'href',
+      /\/docs\/guides\/cli-reference/,
+    );
+    await expect(
+      main.getByRole('link', { name: 'Test Markers', exact: true }),
+    ).toHaveAttribute('href', /\/docs\/guides\/markers/);
+    await expect(main.getByRole('link', { name: /Quickstart/i })).toHaveAttribute(
+      'href',
+      /\/docs\/quickstart/,
+    );
+    const hrefs = await main.locator('a[href]').evaluateAll((els) =>
+      els.map((el) => el.getAttribute('href') || ''),
+    );
+    for (const href of hrefs) {
+      expect(href.startsWith('/installation')).toBeFalsy();
+      expect(href.startsWith('/quickstart')).toBeFalsy();
+      expect(href.startsWith('/guides/')).toBeFalsy();
+      expect(href.startsWith('/adapters/')).toBeFalsy();
+    }
   });
 });
