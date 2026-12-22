@@ -15,6 +15,6 @@ rtmx.ai/src/pages/enterprise.astro; rtmx.ai/src/pages/security.astro
 
 ## Acceptance Criteria
 
-1. [ ] Headings/body that are not shipped say roadmap/planned (or equivalent).
-2. [ ] No present-tense “Deploy with confidence” / “CMMC Support” implying default Team entitlement.
-3. [ ] Security “what ships today” remains the accuracy baseline.
+1. [x] Headings/body that are not shipped say roadmap/planned (or equivalent).
+2. [x] No present-tense “Deploy with confidence” / “CMMC Support” implying default Team entitlement.
+3. [x] Security “what ships today” remains the accuracy baseline.
