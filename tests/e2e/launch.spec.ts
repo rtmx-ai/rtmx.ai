@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveRtmxRoot } from './rtmx_root';
+import { PUBLIC_RTMX_README_URL, resolveRtmxRoot } from './rtmx_root';
 
 /**
  * REQ-SITE-029: Show HN launch checklist readiness.
@@ -54,10 +54,19 @@ test.describe('Show HN launch readiness (SITE-029)', () => {
   });
 });
 
+async function readCanonicalRtmxReadme(): Promise<string> {
+  const sibling = path.resolve(here, '../../../rtmx/README.md');
+  if (fs.existsSync(sibling)) {
+    return fs.readFileSync(sibling, 'utf8');
+  }
+  const res = await fetch(PUBLIC_RTMX_README_URL);
+  expect(res.ok, `public rtmx README ${res.status}`).toBeTruthy();
+  return await res.text();
+}
+
 test('rtmx README landing page (SITE-029a)', async () => {
-  const readmePath = path.join(rtmxRoot, 'README.md');
-  test.skip(!fs.existsSync(readmePath), `rtmx checkout missing at ${rtmxRoot}`);
-  const readme = fs.readFileSync(readmePath, 'utf8');
+  const readme = await readCanonicalRtmxReadme();
+  expect(readme).not.toMatch(/Track what you built, what's tested, and what's next/);
   expect(readme).toMatch(/!\[RTMX workflow\]\(docs\/assets\/rtmx-workflow\.gif\)/);
   expect(readme).toMatch(/open source client for \[RTMX Sync\]/i);
   expect(readme).toMatch(/brew install rtmx-ai\/tap\/rtmx/);
