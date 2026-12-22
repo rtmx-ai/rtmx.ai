@@ -1,6 +1,6 @@
 # REQ-SITE-193: Architecture documents the Go implementation
 
-## Status: NOT_STARTED
+## Status: COMPLETE
 ## Priority: HIGH
 ## Phase: 29
 ## External ID: rtmx-ai/REQ-MONO-086b
@@ -23,10 +23,10 @@ rtmx.ai/src/content/docs/docs/reference/architecture.md
 
 ## Acceptance Criteria
 
-1. [ ] Core components use Go types such as `database.Database` / `database.Requirement`, not Python dataclasses.
-2. [ ] Module structure matches the Go tree, not `src/rtmx/` or Click.
-3. [ ] Extension-point examples are Go or CLI, not `class CustomAdapter` over `RTMDatabase`.
-4. [ ] Playwright or content test asserts Go layout and absence of `src/rtmx/` and `from rtmx.cli.status`.
+1. [x] Core components use Go types such as `database.Database` / `database.Requirement`, not Python dataclasses.
+2. [x] Module structure matches the Go tree, not `src/rtmx/` or Click.
+3. [x] Extension-point examples are Go or CLI, not `class CustomAdapter` over `RTMDatabase`.
+4. [x] Playwright or content test asserts Go layout and absence of `src/rtmx/` and `from rtmx.cli.status`.
 
 ## Test Cases
 

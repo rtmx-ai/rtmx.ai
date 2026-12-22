@@ -36,91 +36,76 @@ flowchart TB
 
 ## Core Components
 
-### RTMDatabase
+### database.Database
 
-The central data model:
+The central data model lives in `internal/database`:
 
-```python
-class RTMDatabase:
-    """Manages requirements traceability data."""
-
-    def load(path: Path) -> RTMDatabase:
-        """Load from CSV file."""
-
-    def save(path: Path) -> None:
-        """Save to CSV file."""
-
-    def filter(**kwargs) -> list[Requirement]:
-        """Filter requirements by criteria."""
-
-    def validate() -> list[ValidationError]:
-        """Validate database integrity."""
-
-    def find_cycles() -> list[list[str]]:
-        """Detect circular dependencies."""
-
-    def critical_path() -> list[str]:
-        """Find critical path through dependencies."""
+```go
+func Load(path string) (*database.Database, error)
+func (db *database.Database) Save(path string) error
+func (db *database.Database) Filter(opts database.FilterOptions) []*database.Requirement
+func (db *database.Database) Get(reqID string) *database.Requirement
+func (db *database.Database) All() []*database.Requirement
 ```
 
-### Requirement
+Cycle detection and critical path live on the dependency graph:
+
+```go
+g := graph.NewGraph(db)
+cycles := g.FindCycles()
+path := g.CriticalPath()
+```
+
+`rtmx health` validates database integrity from the CLI.
+
+### database.Requirement
 
 Individual requirement record:
 
-```python
-@dataclass
-class Requirement:
-    req_id: str
-    category: str
-    requirement_text: str
-    status: Status
-    priority: Priority | None
-    phase: int | None
-    dependencies: list[str]
-    blocks: list[str]
-    # ... additional fields
+```go
+type Requirement struct {
+    ReqID           string
+    Category        string
+    RequirementText string
+    Status          Status
+    Priority        Priority
+    Phase           int
+    Dependencies    StringSet
+    Blocks          StringSet
+    // additional CSV columns
+}
 ```
 
-### Status Enum
+### Status
 
-```python
-class Status(Enum):
-    COMPLETE = "COMPLETE"
-    PARTIAL = "PARTIAL"
-    MISSING = "MISSING"
-    NOT_STARTED = "NOT_STARTED"
-    WIP = "WIP"
-    BLOCKED = "BLOCKED"
+```go
+const (
+    StatusComplete   Status = "COMPLETE"
+    StatusPartial    Status = "PARTIAL"
+    StatusMissing    Status = "MISSING"
+    StatusNotStarted Status = "NOT_STARTED"
+)
 ```
 
 ## Module Structure
 
 ```
-src/rtmx/
-├── __init__.py          # Public API exports
-├── models.py            # Requirement, RTMDatabase
-├── config.py            # RTMXConfig, load_config()
-├── graph.py             # Dependency analysis
-├── validation.py        # Database validation
-├── schema.py            # Schema definitions
-├── cli/                 # Click CLI commands
-│   ├── main.py          # CLI entry point
-│   ├── status.py        # rtmx status
-│   ├── backlog.py       # rtmx backlog
-│   ├── health.py        # rtmx health
-│   └── ...
-├── adapters/            # External integrations
-│   ├── github.py        # GitHub adapter
-│   ├── jira.py          # Jira adapter
-│   └── mcp/             # MCP server
-│       ├── server.py
-│       └── tools.py
-├── pytest/              # pytest plugin
-│   └── plugin.py
-└── web/                 # Web UI (optional)
-    ├── app.py
-    ├── routes/
-    └── templates/
+github.com/rtmx-ai/rtmx
+├── cmd/rtmx/            # CLI entry point
+├── cmd/verify/          # verification broker daemon
+├── internal/
+│   ├── cmd/             # Cobra commands
+│   ├── database/        # Database, Requirement, CSV load/save
+│   ├── config/          # Config and Load
+│   ├── graph/           # dependency graph, Tarjan cycles, critical path
+│   ├── schema/          # column schemas
+│   ├── adapters/        # GitHub, Jira, Asana, Monday, GitLab
+│   │   └── mcp/         # MCP server
+│   ├── markers/         # requirement markers
+│   ├── tui/             # terminal UI
+│   ├── broker/          # verification broker
+│   └── dashboard/       # rtmx serve
+└── pkg/rtmx/            # public Go marker API
 ```
 
 ## Design Decisions
@@ -135,21 +120,14 @@ src/rtmx/
 - Portable: No database dependencies
 - Audit-ready: Full history via git
 
-### Lazy CLI Imports
+### Cobra Command Packages
 
-**Decision**: Import modules lazily in CLI commands.
+**Decision**: Implement CLI commands in `internal/cmd` and register them on the root Cobra command.
 
 **Rationale**:
-- Fast startup time
-- Only load what's needed
-- Reduces memory footprint
-
-```python
-@main.command()
-def status():
-    from rtmx.cli.status import run_status
-    run_status()
-```
+- One Go binary for every command
+- Commands share `database.Database` and `config.Config`
+- `cmd/rtmx` stays a thin entry point
 
 ### Dependency Graph with Tarjan's Algorithm
 
@@ -160,51 +138,65 @@ def status():
 - Identifies strongly connected components
 - Battle-tested algorithm
 
-### Pydantic-style Validation
+### Go Types and Schema Validation
 
-**Decision**: Use dataclasses with explicit validation.
+**Decision**: Use Go structs and `internal/schema` column rules.
 
 **Rationale**:
-- Type safety without runtime overhead
+- Type safety without a Python runtime
 - Clear validation errors
-- No external dependencies
+- Extra CSV columns stay on `Requirement.Extra`
 
 ## Extension Points
 
 ### Custom Schemas
 
-Define custom fields in configuration:
+Define extra columns in `.rtmx/schema.yaml`:
+
+```yaml
+name: custom
+extends: core
+columns:
+  - name: compliance_ref
+    type: string
+```
+
+Select the schema in `rtmx.yaml`:
 
 ```yaml
 rtmx:
-  custom_fields:
-    - name: compliance_ref
-      type: string
+  schema: custom
 ```
 
 ### Custom Adapters
 
-Implement the adapter interface:
+Implement `adapters.ServiceAdapter`:
 
-```python
-class CustomAdapter:
-    def sync(self, db: RTMDatabase) -> SyncResult:
-        """Push changes to external service."""
+```go
+type CustomAdapter struct{}
 
-    def fetch(self) -> list[Requirement]:
-        """Pull changes from external service."""
+func (a *CustomAdapter) Name() string { return "custom" }
+func (a *CustomAdapter) FetchItems(query map[string]interface{}) ([]adapters.ExternalItem, error) {
+    // pull items from the external service
+    return nil, nil
+}
+func (a *CustomAdapter) CreateItem(req *database.Requirement) (string, error) {
+    // push a requirement to the external service
+    return "", nil
+}
 ```
+
+Shipped adapters include GitHub, Jira, Asana, Monday, and GitLab. Use `rtmx sync` or `rtmx bootstrap` from the CLI.
 
 ### MCP Tools
 
-Add custom MCP tools:
+The Go binary serves MCP tools. Point the client at stdio:
 
-```python
-@mcp_tool("custom_analysis")
-def custom_analysis(db: RTMDatabase, **params):
-    """Custom analysis tool."""
-    return {"result": "..."}
+```bash
+rtmx mcp-server --stdio
 ```
+
+Built-in tools include `status`, `backlog`, `health`, `deps`, `verify`, and `markers`. See [MCP](/docs/adapters/mcp).
 
 ## Performance Considerations
 
@@ -218,7 +210,7 @@ For databases with 1000+ requirements:
 
 ### Memory Usage
 
-- RTMDatabase is loaded into memory
+- `database.Database` is loaded into memory
 - For very large databases, consider pagination
 - Streaming support planned for v1.0
 
