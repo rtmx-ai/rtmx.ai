@@ -87,6 +87,20 @@ test('README workflow GIF and Mermaid (SITE-029b)', async () => {
   }
 });
 
+test('README backstory link (SITE-029c)', async () => {
+  const readme = await readCanonicalRtmxReadme();
+  expect(readme).toMatch(/Read the backstory/);
+  expect(readme).toMatch(/\[Read the backstory\]\(https:\/\/rtmx\.ai\/blog\/show-hn-rtmx\)/);
+  const legacy = await fetch('https://rtmx.ai/blog/show-hn-rtmx/');
+  expect(legacy.ok, `legacy backstory ${legacy.status}`).toBeTruthy();
+  const legacyHtml = await legacy.text();
+  expect(legacyHtml).toMatch(/\/docs\/blog\/show-hn-rtmx/);
+  const live = await fetch('https://rtmx.ai/docs/blog/show-hn-rtmx/');
+  expect(live.ok, `live backstory ${live.status}`).toBeTruthy();
+  const html = await live.text();
+  expect(html).toMatch(/Show HN/i);
+});
+
 test('landing page embeds product demo video (SITE-018)', async ({ page }) => {
   await page.goto('/');
   const video = page.getByTestId('product-demo-video');
