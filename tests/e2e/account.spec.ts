@@ -771,4 +771,75 @@ test.describe('account page', () => {
     await page.goto('/account?code=gitlab-code&state=gitlab-state');
     await expect(page.locator('#account-message')).toContainText(/GitLab connected/i);
   });
+
+  test('Connect GitHub Issues CTA is on Connections (SITE-157)', async ({ page }) => {
+    await page.route(/\/orgs$/, async (route) => {
+      if (route.request().url().includes('/auth/github')) {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ organizations: [] }),
+      });
+    });
+    await page.route('**/connections', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ connections: [] }),
+      });
+    });
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer',
+          tier: 'free',
+        }),
+      });
+    });
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({
+          token: 'test-session',
+          email: 'buyer@example.com',
+          display_name: 'Buyer',
+        }),
+      );
+    });
+    await page.route('**/connections/github/start', async (route) => {
+      await route.fulfill({ status: 503, body: 'OAuth provider not configured' });
+    });
+    await page.route('**/connections/github/callback', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ provider: 'github', status: 'connected' }),
+      });
+    });
+    await page.goto('/account');
+    await selectAccountTab(page, 'connections');
+    const help = page.getByTestId('connections-vault-help');
+    await expect(help).toContainText(/GitHub Issues/i);
+    await expect(help).not.toContainText(/GitHub Issues is not a Connections provider/i);
+    await expect(page.getByTestId('connect-github')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Connect GitHub Issues/i })).toBeVisible();
+
+    await page.getByTestId('connect-github').click();
+    await expect(page.locator('#account-message')).toContainText(
+      /GitHub Issues OAuth is not configured on the sync host yet \(set RTMX_GITHUB_ISSUES_CLIENT_ID\)/i,
+    );
+
+    await page.evaluate(() => {
+      sessionStorage.setItem('rtmx.connection.provider', 'github');
+    });
+    await page.goto('/account?code=github-code&state=github-state');
+    await expect(page.locator('#account-message')).toContainText(/GitHub Issues connected/i);
+  });
 });
