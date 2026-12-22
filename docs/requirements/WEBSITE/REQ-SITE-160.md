@@ -15,6 +15,6 @@ rtmx.ai/src/pages/dashboard.astro
 
 ## Acceptance Criteria
 
-1. [ ] Subtitle/lede has no SITE-103, SITE-104, or other REQ-/SITE- tokens.
-2. [ ] Copy describes org-scoped Sync rooms in product language.
-3. [ ] E2E or content assertion fails if SITE-\d+ appears in dashboard chrome.
+1. [x] Subtitle/lede has no SITE-103, SITE-104, or other REQ-/SITE- tokens.
+2. [x] Copy describes org-scoped Sync rooms in product language.
+3. [x] E2E or content assertion fails if SITE-\d+ appears in dashboard chrome.
