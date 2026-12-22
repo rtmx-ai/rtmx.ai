@@ -15,6 +15,6 @@ rtmx.ai/src/pages/billing/success.astro
 
 ## Acceptance Criteria
 
-1. [ ] No “rtmx-sync” or “signed webhook” lecture in user-visible success copy.
-2. [ ] Success states entitlement + next step (rtmx login / rtmx sync) in product language.
-3. [ ] Self-managed operators still get a clear license path without eng jargon.
+1. [x] No “rtmx-sync” or “signed webhook” lecture in user-visible success copy.
+2. [x] Success states entitlement + next step (rtmx login / rtmx sync) in product language.
+3. [x] Self-managed operators still get a clear license path without eng jargon.
