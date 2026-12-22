@@ -231,6 +231,34 @@ test('A tagged release exists matching the post version (SITE-029e)', async () =
   expect(blog).toContain('https://github.com/rtmx-ai/rtmx/releases');
 });
 
+const SHOW_HN_TITLE =
+  'Show HN: RTMX -- What I Built to Stop AI Agents from Building the Wrong Thing';
+
+test('Show HN blog post is published in the content tree (SITE-029g)', async () => {
+  const blog = path.join(siteRoot, 'src/content/docs/docs/blog/show-hn-rtmx.md');
+  expect(fs.existsSync(blog), blog).toBeTruthy();
+  const body = fs.readFileSync(blog, 'utf8');
+  expect(body).toContain(SHOW_HN_TITLE);
+  expect(body.length).toBeGreaterThan(500);
+});
+
+test('Show HN blog post is accessible on the live site (SITE-029g)', async () => {
+  const live = await fetch('https://rtmx.ai/docs/blog/show-hn-rtmx/');
+  expect(live.ok, `live Show HN post ${live.status}`).toBeTruthy();
+  const html = await live.text();
+  expect(html).toContain(SHOW_HN_TITLE);
+});
+
+test('Blog post published and accessible (SITE-029g)', async () => {
+  const legacy = await fetch('https://rtmx.ai/blog/show-hn-rtmx/');
+  expect(legacy.ok, `legacy Show HN path ${legacy.status}`).toBeTruthy();
+  const legacyHtml = await legacy.text();
+  expect(legacyHtml).toMatch(/\/docs\/blog\/show-hn-rtmx/);
+  const live = await fetch('https://rtmx.ai/docs/blog/show-hn-rtmx/');
+  expect(live.ok, `canonical Show HN path ${live.status}`).toBeTruthy();
+  expect(await live.text()).toContain(SHOW_HN_TITLE);
+});
+
 test('landing page embeds product demo video (SITE-018)', async ({ page }) => {
   await page.goto('/');
   const video = page.getByTestId('product-demo-video');
