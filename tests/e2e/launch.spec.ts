@@ -1,8 +1,61 @@
 import { test, expect } from '@playwright/test';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PUBLIC_RTMX_README_URL, resolveRtmxRoot } from './rtmx_root';
+
+const HOMEBREW_FORMULA_URL =
+  'https://raw.githubusercontent.com/rtmx-ai/homebrew-tap/main/Formula/rtmx.rb';
+
+function homebrewPlatformSuffix(): string {
+  const osName =
+    process.platform === 'darwin' ? 'darwin' : process.platform === 'linux' ? 'linux' : '';
+  const arch = process.arch === 'arm64' ? 'arm64' : process.arch === 'x64' ? 'amd64' : '';
+  expect(osName, `unsupported platform ${process.platform}`).toBeTruthy();
+  expect(arch, `unsupported arch ${process.arch}`).toBeTruthy();
+  return `_${osName}_${arch}.tar.gz`;
+}
+
+async function readHomebrewFormula(): Promise<string> {
+  const res = await fetch(HOMEBREW_FORMULA_URL);
+  expect(res.ok, `homebrew formula ${res.status}`).toBeTruthy();
+  return await res.text();
+}
+
+function formulaReleaseArtifact(formula: string): { version: string; url: string; sha256: string } {
+  const version = formula.match(/^\s*version "([^"]+)"/m)?.[1] ?? '';
+  expect(version, 'formula version').toMatch(/^\d+\.\d+\.\d+$/);
+  const suffix = homebrewPlatformSuffix();
+  const url = [...formula.matchAll(/url "([^"]+)"/g)]
+    .map((match) => match[1])
+    .find((candidate) => candidate.endsWith(suffix));
+  expect(url, `formula url for ${suffix}`).toBeTruthy();
+  expect(url).toContain(`/v${version}/rtmx_${version}${suffix}`);
+  const urlIndex = formula.indexOf(`url "${url}"`);
+  const sha256 = formula.slice(urlIndex).match(/sha256 "([0-9a-f]{64})"/)?.[1] ?? '';
+  expect(sha256, `formula sha256 for ${suffix}`).toMatch(/^[0-9a-f]{64}$/);
+  return { version, url: url!, sha256 };
+}
+
+async function downloadHomebrewTarball(): Promise<{
+  version: string;
+  dir: string;
+  archive: string;
+}> {
+  const artifact = formulaReleaseArtifact(await readHomebrewFormula());
+  const res = await fetch(artifact.url, { redirect: 'follow' });
+  expect(res.ok, `download ${artifact.url} ${res.status}`).toBeTruthy();
+  const bytes = Buffer.from(await res.arrayBuffer());
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  expect(digest, 'downloaded tarball sha256').toBe(artifact.sha256);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rtmx-homebrew-'));
+  const archive = path.join(dir, 'rtmx.tar.gz');
+  fs.writeFileSync(archive, bytes);
+  return { version: artifact.version, dir, archive };
+}
 
 /**
  * REQ-SITE-029: Show HN launch checklist readiness.
@@ -99,6 +152,44 @@ test('README backstory link (SITE-029c)', async () => {
   expect(live.ok, `live backstory ${live.status}`).toBeTruthy();
   const html = await live.text();
   expect(html).toMatch(/Show HN/i);
+});
+
+test('Homebrew formula publishes a platform release tarball (SITE-029d)', async () => {
+  const formula = await readHomebrewFormula();
+  expect(formula).toMatch(/class Rtmx < Formula/);
+  const artifact = formulaReleaseArtifact(formula);
+  expect(artifact.url).toMatch(
+    /^https:\/\/github\.com\/rtmx-ai\/rtmx\/releases\/download\/v\d+\.\d+\.\d+\/rtmx_\d+\.\d+\.\d+_(darwin|linux)_(amd64|arm64)\.tar\.gz$/,
+  );
+  const head = await fetch(artifact.url, { method: 'HEAD', redirect: 'follow' });
+  expect(head.ok, `release tarball ${head.status} ${artifact.url}`).toBeTruthy();
+});
+
+test('Homebrew release tarball matches formula sha256 and contains rtmx (SITE-029d)', async () => {
+  test.setTimeout(120_000);
+  const downloaded = await downloadHomebrewTarball();
+  try {
+    const listing = execFileSync('tar', ['-tzf', downloaded.archive], { encoding: 'utf8' });
+    expect(listing.split('\n')).toContain('rtmx');
+  } finally {
+    fs.rmSync(downloaded.dir, { recursive: true, force: true });
+  }
+});
+
+test('brew install rtmx-ai/tap/rtmx works on a clean machine (SITE-029d)', async () => {
+  test.setTimeout(120_000);
+  const downloaded = await downloadHomebrewTarball();
+  try {
+    execFileSync('tar', ['-xzf', downloaded.archive, '-C', downloaded.dir, 'rtmx']);
+    const binary = path.join(downloaded.dir, 'rtmx');
+    fs.chmodSync(binary, 0o755);
+    const ran = spawnSync(binary, ['version'], { encoding: 'utf8' });
+    expect(ran.status, ran.stderr || ran.stdout).toBe(0);
+    const output = `${ran.stdout}${ran.stderr}`;
+    expect(output).toMatch(new RegExp(`rtmx version ${downloaded.version}\\b`));
+  } finally {
+    fs.rmSync(downloaded.dir, { recursive: true, force: true });
+  }
 });
 
 test('landing page embeds product demo video (SITE-018)', async ({ page }) => {
