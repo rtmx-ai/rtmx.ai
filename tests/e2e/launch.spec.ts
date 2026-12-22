@@ -54,6 +54,19 @@ test.describe('Show HN launch readiness (SITE-029)', () => {
   });
 });
 
+test('rtmx README landing page (SITE-029a)', async () => {
+  const readmePath = path.join(rtmxRoot, 'README.md');
+  test.skip(!fs.existsSync(readmePath), `rtmx checkout missing at ${rtmxRoot}`);
+  const readme = fs.readFileSync(readmePath, 'utf8');
+  expect(readme).toMatch(/!\[RTMX workflow\]\(docs\/assets\/rtmx-workflow\.gif\)/);
+  expect(readme).toMatch(/open source client for \[RTMX Sync\]/i);
+  expect(readme).toMatch(/brew install rtmx-ai\/tap\/rtmx/);
+  expect(readme).toMatch(/^## What It Does$/m);
+  expect(readme).toMatch(/\| `rtmx status` \|/);
+  expect(readme).toMatch(/\| `rtmx verify` \|/);
+  expect(readme).toMatch(/https:\/\/rtmx\.ai\/sync/);
+});
+
 test('landing page embeds product demo video (SITE-018)', async ({ page }) => {
   await page.goto('/');
   const video = page.getByTestId('product-demo-video');
