@@ -15,6 +15,6 @@ rtmx.ai/src/components/Hero.astro; rtmx.ai/src/pages/sync.astro; SyncCollabDemo 
 
 ## Acceptance Criteria
 
-1. [ ] One documented order is chosen (prefer trial-first if primary CTA remains Start 14-day free trial).
-2. [ ] Hero funnel note, /sync trial note, and any carousel/demo text that encodes order agree.
-3. [ ] E2E or content assertion covers the three surfaces.
+1. [x] One documented order is chosen (prefer trial-first if primary CTA remains Start 14-day free trial).
+2. [x] Hero funnel note, /sync trial note, and any carousel/demo text that encodes order agree.
+3. [x] E2E or content assertion covers the three surfaces.

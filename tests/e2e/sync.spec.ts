@@ -121,6 +121,28 @@ test.describe('Sync explainer (SITE-117)', () => {
     await expect(page.getByTestId('product-demo-section')).toContainText(/Client demo/i);
   });
 
+  test('trial funnel order is trial then install (SITE-159)', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('hero-cta-sync')).toHaveText(/Start 14-day free trial/i);
+    const hero = await page.getByTestId('hero-funnel-note').innerText();
+    expect(hero.toLowerCase().indexOf('trial')).toBeGreaterThanOrEqual(0);
+    expect(hero.toLowerCase().indexOf('trial')).toBeLessThan(
+      hero.toLowerCase().indexOf('install'),
+    );
+
+    await page.getByRole('tab', { name: /rtmx backlog/i }).click();
+    await expect(page.getByText(/Homepage funnel: trial then install/i)).toBeVisible();
+    await expect(page.locator('.carousel-section')).not.toContainText(/install then trial/i);
+
+    await page.goto('/sync');
+    await expect(page.getByTestId('sync-cta-checkout')).toHaveText(/14-day free trial/i);
+    const note = await page.getByTestId('sync-trial-note').innerText();
+    expect(note.toLowerCase().indexOf('trial')).toBeGreaterThanOrEqual(0);
+    expect(note.toLowerCase().indexOf('trial')).toBeLessThan(
+      note.toLowerCase().indexOf('install'),
+    );
+  });
+
   test('How it works is multi-agent horizontal WIP (SITE-137/138, MONO-035a/b)', async ({ page }) => {
     await page.goto('/sync');
     const demo = page.getByTestId('sync-collab-demo');
