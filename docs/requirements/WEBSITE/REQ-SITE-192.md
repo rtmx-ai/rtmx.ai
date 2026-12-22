@@ -1,6 +1,6 @@
 # REQ-SITE-192: /docs/ Quick Start installs the Go binary
 
-## Status: NOT_STARTED
+## Status: COMPLETE
 ## Priority: P0
 ## Phase: 29
 ## External ID: rtmx-ai/REQ-MONO-086a
@@ -23,9 +23,9 @@ rtmx.ai/src/content/docs/docs/index.mdx; live https://rtmx.ai/docs/
 
 ## Acceptance Criteria
 
-1. [ ] Badge is the current Go release, not `v0.0.5`.
-2. [ ] Quick Start installs the Go binary (Homebrew, Scoop, install script, or GitHub release), not `pip install rtmx`.
-3. [ ] Playwright or content test asserts the live or built `/docs/` Quick Start and badge.
+1. [x] Badge is the current Go release, not `v0.0.5`.
+2. [x] Quick Start installs the Go binary (Homebrew, Scoop, install script, or GitHub release), not `pip install rtmx`.
+3. [x] Playwright or content test asserts the live or built `/docs/` Quick Start and badge.
 
 ## Test Cases
 

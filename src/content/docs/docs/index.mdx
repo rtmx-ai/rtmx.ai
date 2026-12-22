@@ -7,7 +7,7 @@ import { Badge, Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 # RTMX
 
-<Badge text="v0.0.5" variant="tip" />
+<Badge text="v2.2.0" variant="tip" />
 
 **RTMX Sync is the product** — a live room where humans and agents share
 requirements, claims, and status. The open-source `rtmx` CLI is how you enter
@@ -35,11 +35,16 @@ For the product thesis and trial, see [RTMX Sync](/sync).
 
 ## Quick Start
 
+Install the Go client, then set up the project:
+
 ```bash
-pip install rtmx
+brew install rtmx-ai/tap/rtmx
 rtmx setup
 rtmx status -v
 ```
+
+Windows uses Scoop; Linux and macOS can also use the
+[install script or GitHub release](/docs/installation).
 
 This creates everything you need:
 - `rtmx.yaml` — Configuration file
