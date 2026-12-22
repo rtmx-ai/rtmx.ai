@@ -32,4 +32,11 @@ test.describe('unknown host recovery landing (SITE-153)', () => {
     await page.goto('/');
     await expect(page.getByTestId('from-host-banner')).toBeHidden();
   });
+
+  test('unknown host recovery (SITE-153)', async ({ page }) => {
+    await page.goto('/?from_host=x.rtmx.ai');
+    await expect(page.getByTestId('from-host-banner')).toBeVisible();
+    await expect(page.getByTestId('from-host-docs')).toHaveAttribute('href', '/docs');
+    await expect(page.getByTestId('from-host-sync')).toHaveAttribute('href', '/sync');
+  });
 });

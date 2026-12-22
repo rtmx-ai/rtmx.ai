@@ -94,3 +94,17 @@ x.rtmx.ai          → 302 https://rtmx.ai/?from_host=x.rtmx.ai
 synck.rtmx.ai      → 302 https://rtmx.ai/?from_host=synck.rtmx.ai
 randomtypo123.rtmx.ai → 302 https://rtmx.ai/?from_host=randomtypo123.rtmx.ai
 ```
+
+### Probe log (2026-12-22)
+
+Re-ran `infra/workers/unknown-host/scripts/probe.sh` against production:
+
+```
+www.rtmx.ai                 → 301 https://rtmx.ai/
+sync.rtmx.ai/health         → 200 {"status":"healthy"}
+forms.rtmx.ai OPTIONS       → 204 (stays on forms; no from_host redirect)
+x.rtmx.ai                   → 302 https://rtmx.ai/?from_host=x.rtmx.ai
+synck.rtmx.ai               → 302 https://rtmx.ai/?from_host=synck.rtmx.ai
+randomtypo123.rtmx.ai       → 302 https://rtmx.ai/?from_host=randomtypo123.rtmx.ai
+apex /?from_host=x.rtmx.ai  → branded from-host-banner with Docs and Sync CTAs
+```
