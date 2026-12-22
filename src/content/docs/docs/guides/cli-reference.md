@@ -183,7 +183,7 @@ Launch interactive terminal dashboard:
 rtmx tui                           # Start interactive TUI
 ```
 
-Requires `rtmx[tui]` extra: `pip install rtmx[tui]`
+The `rtmx tui` dashboard ships in the Go binary. No extra package is required.
 
 ### rtmx mcp-server
 

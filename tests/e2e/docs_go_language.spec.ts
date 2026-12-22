@@ -4,9 +4,11 @@ import path from 'node:path';
 
 /**
  * REQ-SITE-192 / REQ-MONO-086a: /docs/ Quick Start installs the Go binary.
+ * REQ-SITE-194 / REQ-MONO-086c: CLI reference rtmx tui ships in the Go binary.
  */
 
 const INDEX = path.join(process.cwd(), 'src/content/docs/docs/index.mdx');
+const CLI = path.join(process.cwd(), 'src/content/docs/docs/guides/cli-reference.md');
 
 test.describe('docs index installs Go binary (SITE-192)', () => {
   test('docs index source names the Go release and Homebrew install', () => {
@@ -26,5 +28,26 @@ test.describe('docs index installs Go binary (SITE-192)', () => {
     await expect(main).not.toContainText('v0.0.5');
     await expect(main).toContainText('brew install rtmx-ai/tap/rtmx');
     await expect(main).not.toContainText('pip install rtmx');
+  });
+});
+
+test.describe('tui ships in Go binary (SITE-194)', () => {
+  test('CLI reference source documents rtmx tui in the Go binary', () => {
+    const md = fs.readFileSync(CLI, 'utf8');
+    expect(md).toContain('rtmx tui');
+    expect(md).toContain('ships in the Go binary');
+    expect(md).not.toContain('pip install rtmx[tui]');
+    expect(md).not.toContain('Requires `rtmx[tui]` extra');
+    expect(md).not.toContain('rtmx[tui]');
+  });
+
+  test('CLI reference page renders the Go TUI without a pip extra', async ({ page }) => {
+    const resp = await page.goto('/docs/guides/cli-reference');
+    expect(resp?.status()).toBe(200);
+    const main = page.locator('main');
+    await expect(main).toContainText('rtmx tui');
+    await expect(main).toContainText('ships in the Go binary');
+    await expect(main).not.toContainText('pip install rtmx[tui]');
+    await expect(main).not.toContainText('Requires rtmx[tui] extra');
   });
 });

@@ -1,6 +1,6 @@
 # REQ-SITE-194: CLI reference rtmx tui ships in the Go binary
 
-## Status: NOT_STARTED
+## Status: COMPLETE
 ## Priority: HIGH
 ## Phase: 29
 ## External ID: rtmx-ai/REQ-MONO-086c
@@ -23,9 +23,9 @@ rtmx.ai/src/content/docs/docs/guides/cli-reference.md
 
 ## Acceptance Criteria
 
-1. [ ] `rtmx tui` is documented as included in the Go binary.
-2. [ ] The page does not say `pip install rtmx[tui]` or `Requires rtmx[tui] extra`.
-3. [ ] Content or Playwright test covers the TUI section.
+1. [x] `rtmx tui` is documented as included in the Go binary.
+2. [x] The page does not say `pip install rtmx[tui]` or `Requires rtmx[tui] extra`.
+3. [x] Content or Playwright test covers the TUI section.
 
 ## Test Cases
 
