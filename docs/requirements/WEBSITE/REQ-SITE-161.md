@@ -15,6 +15,6 @@ rtmx.ai/src/components/Hero.astro; rtmx.ai/src/pages/roadmap.astro
 
 ## Acceptance Criteria
 
-1. [ ] Documented source of truth (live sync, generated fixture, or soft language).
-2. [ ] Home and roadmap no longer contradict (328/31 vs 230/25 or equivalent).
-3. [ ] If static, both surfaces updated together; if live, home uses the same feed.
+1. [x] Documented source of truth (live sync, generated fixture, or soft language).
+2. [x] Home and roadmap no longer contradict (328/31 vs 230/25 or equivalent).
+3. [x] If static, both surfaces updated together; if live, home uses the same feed.
