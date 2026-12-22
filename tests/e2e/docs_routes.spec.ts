@@ -1,4 +1,16 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type APIRequestContext } from '@playwright/test';
+
+async function expectPermanentDocsRedirect(
+  request: APIRequestContext,
+  from: string,
+  to: string,
+): Promise<void> {
+  const resp = await request.get(from, { maxRedirects: 0 });
+  // Astro dev emits 308; the static redirect component defaults to 301.
+  expect([301, 308], `${from} status`).toContain(resp.status());
+  const location = resp.headers()['location'] ?? '';
+  expect(location.replace(/\/$/, ''), `${from} Location`).toBe(to.replace(/\/$/, ''));
+}
 
 /**
  * REQ-SITE-150 / REQ-MONO-042: Documentation under /docs.
@@ -76,5 +88,36 @@ test.describe('docs route prefix (SITE-150/151)', () => {
     await expect(page).not.toHaveURL(/\/docs\/?$/);
     await expect(page).toHaveURL(/\/login\?next=/);
     await expect(page.getByTestId('nav-docs')).toHaveAttribute('href', '/docs');
+  });
+
+  test('legacy docs redirects (SITE-151)', async ({ page, request }) => {
+    await expectPermanentDocsRedirect(request, '/adapters', '/docs/adapters');
+    await expectPermanentDocsRedirect(request, '/installation', '/docs/installation');
+    await expectPermanentDocsRedirect(
+      request,
+      '/adapters/github',
+      '/docs/adapters/project-management',
+    );
+
+    for (const path of ['/account', '/sync', '/pricing']) {
+      const resp = await request.get(path, { maxRedirects: 0 });
+      expect(resp.status(), path).toBe(200);
+      const location = resp.headers()['location'] ?? '';
+      expect(location, path).not.toMatch(/\/docs\//);
+    }
+
+    await expectPermanentDocsRedirect(request, '/quickstart', '/docs/quickstart');
+    await expectPermanentDocsRedirect(request, '/guides/configuration', '/docs/guides/configuration');
+
+    await page.goto('/adapters');
+    await expect(page).toHaveURL(/\/docs\/adapters\/?$/);
+    await page.goto('/installation');
+    await expect(page).toHaveURL(/\/docs\/installation\/?$/);
+    await page.goto('/adapters/github');
+    await expect(page).toHaveURL(/\/docs\/adapters\/project-management\/?$/);
+    await page.goto('/quickstart');
+    await expect(page).toHaveURL(/\/docs\/quickstart\/?$/);
+    await page.goto('/pricing');
+    await expect(page).toHaveURL(/\/pricing\/?$/);
   });
 });
