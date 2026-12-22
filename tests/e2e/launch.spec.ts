@@ -76,6 +76,17 @@ test('rtmx README landing page (SITE-029a)', async () => {
   expect(readme).toMatch(/https:\/\/rtmx\.ai\/sync/);
 });
 
+test('README workflow GIF and Mermaid (SITE-029b)', async () => {
+  const readme = await readCanonicalRtmxReadme();
+  expect(readme).toMatch(/!\[RTMX workflow\]\(docs\/assets\/rtmx-workflow\.gif\)/);
+  const mermaid = [...readme.matchAll(/```mermaid\n([\s\S]*?)```/g)];
+  expect(mermaid.length).toBeGreaterThanOrEqual(3);
+  for (const block of mermaid) {
+    expect(block[1].trim().length).toBeGreaterThan(20);
+    expect(block[1]).toMatch(/flowchart|block-beta|stateDiagram|graph\b/);
+  }
+});
+
 test('landing page embeds product demo video (SITE-018)', async ({ page }) => {
   await page.goto('/');
   const video = page.getByTestId('product-demo-video');
