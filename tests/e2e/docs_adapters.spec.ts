@@ -75,4 +75,60 @@ test.describe('PM adapter docs hub (SITE-147/148)', () => {
       /\/docs\/adapters\/mcp/,
     );
   });
+
+  test('PM hub tab content (SITE-148)', async ({ page }) => {
+    await page.goto('/docs/adapters/project-management');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Project Management/i);
+
+    const yamlByTab: Record<string, RegExp[]> = {
+      GitHub: [/adapters:/, /github:/, /repo: owner\/repo/, /token_env: GITHUB_TOKEN/],
+      Jira: [/adapters:/, /jira:/, /server: https:\/\/your-org\.atlassian\.net/, /token_env: JIRA_API_TOKEN/],
+      Asana: [/adapters:/, /asana:/, /workspace_gid:/, /token_env: ASANA_TOKEN/],
+      Monday: [/adapters:/, /monday:/, /board_id:/, /token_env: MONDAY_TOKEN/],
+      GitLab: [/adapters:/, /gitlab:/, /project: group\/project/, /token_env: GITLAB_TOKEN/],
+    };
+    const bootstrapByTab: Record<string, RegExp> = {
+      GitHub: /rtmx bootstrap --from-github/,
+      Jira: /rtmx bootstrap --from-jira/,
+      Asana: /rtmx bootstrap --from-asana/,
+      Monday: /rtmx bootstrap --from-monday/,
+      GitLab: /rtmx bootstrap --from-gitlab/,
+    };
+    const syncByTab: Record<string, RegExp> = {
+      GitHub: /rtmx sync --service github/,
+      Jira: /rtmx sync --service jira/,
+      Asana: /rtmx sync --service asana/,
+      Monday: /rtmx sync --service monday/,
+      GitLab: /rtmx sync --service gitlab/,
+    };
+
+    for (const label of Object.keys(yamlByTab)) {
+      await expect(page.getByRole('tab', { name: label, exact: true })).toBeVisible();
+      await page.getByRole('tab', { name: label, exact: true }).click();
+      const panel = page.getByRole('tabpanel').filter({ visible: true });
+      await expect(panel).toBeVisible();
+      for (const needle of yamlByTab[label]) {
+        await expect(panel).toContainText(needle);
+      }
+      await expect(panel).toContainText(bootstrapByTab[label]);
+      await expect(panel).toContainText(syncByTab[label]);
+    }
+
+    const presenceByTab: Record<string, RegExp[]> = {
+      Asana: [/ASANA_TOKEN/, /rtmx connect asana/],
+      Monday: [/MONDAY_TOKEN/],
+      GitLab: [/GITLAB_TOKEN/, /https:\/\/gitlab\.com/],
+    };
+    for (const [label, needles] of Object.entries(presenceByTab)) {
+      await page.getByRole('tab', { name: label, exact: true }).click();
+      const panel = page.getByRole('tabpanel').filter({ visible: true });
+      await expect(panel).toBeVisible();
+      await expect(panel.getByRole('heading', { name: 'Credentials' })).toBeVisible();
+      await expect(panel.getByRole('heading', { name: 'Configuration' })).toBeVisible();
+      await expect(panel.getByRole('heading', { name: 'Commands' })).toBeVisible();
+      for (const needle of needles) {
+        await expect(panel).toContainText(needle);
+      }
+    }
+  });
 });
