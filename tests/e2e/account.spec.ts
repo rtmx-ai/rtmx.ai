@@ -628,4 +628,76 @@ test.describe('account page', () => {
     await expect(help).toContainText(/org owner\/admin/i);
     await expect(help).toContainText(/shared/i);
   });
+
+  test('Connect Monday CTA is on Connections (SITE-155)', async ({ page }) => {
+    await page.route(/\/orgs$/, async (route) => {
+      if (route.request().url().includes('/auth/github')) {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ organizations: [] }),
+      });
+    });
+    await page.route('**/connections', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ connections: [] }),
+      });
+    });
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer',
+          tier: 'free',
+        }),
+      });
+    });
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({
+          token: 'test-session',
+          email: 'buyer@example.com',
+          display_name: 'Buyer',
+        }),
+      );
+    });
+    await page.route('**/connections/monday/start', async (route) => {
+      await route.fulfill({ status: 503, body: 'OAuth provider not configured' });
+    });
+    await page.route('**/connections/monday/callback', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ provider: 'monday', status: 'connected' }),
+      });
+    });
+    await page.goto('/account');
+    await selectAccountTab(page, 'connections');
+    const help = page.getByTestId('connections-vault-help');
+    await expect(help).toContainText(/Monday/i);
+    await expect(help).not.toContainText(/Monday is not a Connections provider/i);
+    await expect(help).not.toContainText(/GitLab\/GitHub Issues still deferred/i);
+    await expect(page.getByTestId('connect-monday')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Connect Monday/i })).toBeVisible();
+
+    await page.getByTestId('connect-monday').click();
+    await expect(page.locator('#account-message')).toContainText(
+      /Monday OAuth is not configured on the sync host yet \(set RTMX_MONDAY_CLIENT_ID\)/i,
+    );
+
+    await page.evaluate(() => {
+      sessionStorage.setItem('rtmx.connection.provider', 'monday');
+    });
+    await page.goto('/account?code=monday-code&state=monday-state');
+    await expect(page.locator('#account-message')).toContainText(/Monday connected/i);
+  });
 });
