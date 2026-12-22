@@ -15,6 +15,6 @@ rtmx.ai/src/pages/enterprise.astro
 
 ## Acceptance Criteria
 
-1. [ ] No stale “Q1 2026 In Progress” (or equivalent) past that quarter without update.
-2. [ ] Statuses use honest labels (Planned / Target / In progress / Complete).
-3. [ ] Copy does not imply FedRAMP Authorization is shipped for Team Sync.
+1. [x] No stale “Q1 2026 In Progress” (or equivalent) past that quarter without update.
+2. [x] Statuses use honest labels (Planned / Target / In progress / Complete).
+3. [x] Copy does not imply FedRAMP Authorization is shipped for Team Sync.
