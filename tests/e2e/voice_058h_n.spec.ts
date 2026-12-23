@@ -166,6 +166,45 @@ test('Pricing FAQ distinguishes free CLI from paid hosted Sync (SITE-168)', asyn
   await expect(faq).toContainText(/Hosted Team Sync|hosted/i);
 });
 
+test('Home feature grid leads with the Sync card (SITE-172)', async ({ page }) => {
+  await page.goto('/');
+  const grid = page.getByTestId('home-feature-grid');
+  const cards = grid.locator('a.feature-card');
+  await expect(cards.first()).toHaveAttribute('data-testid', 'hero-sync-card');
+  const syncBox = await page.getByTestId('hero-sync-card').boundingBox();
+  const cliBox = await grid.locator('a[href="/docs/guides/cli-reference"]').boundingBox();
+  expect(syncBox && cliBox).toBeTruthy();
+  if (syncBox && cliBox) {
+    expect(syncBox.y).toBeLessThanOrEqual(cliBox.y);
+  }
+});
+
+test('Home lede says Sync is the product surface (SITE-172)', async ({ page }) => {
+  await page.goto('/');
+  const lede = page.getByTestId('home-feature-lede');
+  await expect(lede).toBeVisible();
+  await expect(lede).toContainText(/RTMX Sync/i);
+  await expect(lede).toContainText(/product surface/i);
+  await expect(page.getByTestId('hero-sync-card')).toContainText(/RTMX Sync/i);
+});
+
+test('Keep Sync primary after home hero (SITE-172)', async ({ page }) => {
+  await page.goto('/');
+  const lede = page.getByTestId('home-feature-lede');
+  await expect(lede).toContainText(/product surface/i);
+  const grid = page.getByTestId('home-feature-grid');
+  await expect(grid.locator('a.feature-card').first()).toHaveAttribute(
+    'data-testid',
+    'hero-sync-card',
+  );
+  const syncBox = await page.getByTestId('hero-sync-card').boundingBox();
+  const cliBox = await grid.locator('a[href="/docs/guides/cli-reference"]').boundingBox();
+  expect(syncBox && cliBox).toBeTruthy();
+  if (syncBox && cliBox) {
+    expect(syncBox.y).toBeLessThanOrEqual(cliBox.y);
+  }
+});
+
 test('Clarify Pricing FAQ Sync vs CLI (SITE-168)', async ({ page }) => {
   await page.goto('/pricing');
   const faq = page.getByTestId('pricing-sync-cli-faq');

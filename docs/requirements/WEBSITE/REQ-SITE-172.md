@@ -15,5 +15,10 @@ rtmx.ai/src/components/Hero.astro; index.astro
 
 ## Acceptance Criteria
 
-1. [ ] Section retitled (e.g. Open-source client) or Sync-first cards lead.
-2. [ ] Visitor leaving the hero still understands Sync is the product surface.
+1. [x] Section retitled (e.g. Open-source client) or Sync-first cards lead.
+2. [x] Visitor leaving the hero still understands Sync is the product surface.
+3. [x] Playwright title `Keep Sync primary after home hero (SITE-172)` covers the Sync-first grid and product-surface lede.
+
+## Test Cases
+
+- `tests/e2e/voice_058h_n.spec.ts` — Keep Sync primary after home hero (SITE-172)
