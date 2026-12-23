@@ -15,5 +15,10 @@ account.astro; dashboard.astro; billing/cancel.astro
 
 ## Acceptance Criteria
 
-1. [ ] Checkout CTAs include trial language where appropriate.
-2. [ ] Cancel recovery offers trial/checkout path in product voice.
+1. [x] Checkout CTAs include trial language where appropriate.
+2. [x] Cancel recovery offers trial/checkout path in product voice.
+3. [x] Playwright title `Empty states and cancel mention 14-day trial (SITE-183)` covers the account, dashboard, and cancel CTAs.
+
+## Test Cases
+
+- `tests/e2e/voice_058xy.spec.ts` — Empty states and cancel mention 14-day trial (SITE-183)

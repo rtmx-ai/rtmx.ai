@@ -33,3 +33,101 @@ test.describe('Site voice HIGH (SITE-182–183)', () => {
   // Account/dashboard trial CTAs are behind auth redirects; covered by
   // system/tests/test_site_voice_consistency.py (TestMono058y) + cancel CTA above.
 });
+
+async function seedSignedInSession(page: import('@playwright/test').Page) {
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      'rtmx.session',
+      JSON.stringify({
+        token: 'test-session',
+        email: 'buyer@example.com',
+        display_name: 'Buyer Example',
+        login: 'buyer',
+      }),
+    );
+  });
+  await page.route('**/auth/me', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'u1',
+        email: 'buyer@example.com',
+        display_name: 'Buyer Example',
+        login: 'buyer',
+      }),
+    });
+  });
+  await page.route(/\/orgs$/, async (route) => {
+    if (route.request().url().includes('/auth/github')) {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ organizations: [] }),
+    });
+  });
+  await page.route('**/connections', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ connections: [] }),
+    });
+  });
+}
+
+test('Account and dashboard Checkout CTAs mention the 14-day trial (SITE-183)', async ({
+  page,
+}) => {
+  await seedSignedInSession(page);
+  await page.goto('/account');
+  await expect(page.locator('#account-display-name')).toHaveText('Buyer Example');
+  await page.locator('.account-tab[data-tab="organizations"]').click();
+  const accountCta = page.getByTestId('account-checkout-cta');
+  await expect(accountCta).toBeVisible();
+  await expect(accountCta).toHaveAttribute('href', '/checkout');
+  await expect(accountCta).toHaveText(/Start 14-day free trial/i);
+  await expect(page.locator('#org-empty')).toContainText(/14-day Team trial/i);
+
+  await page.goto('/dashboard');
+  const dashboardCta = page.getByTestId('dashboard-checkout-cta');
+  await expect(dashboardCta).toBeVisible();
+  await expect(dashboardCta).toHaveAttribute('href', '/checkout');
+  await expect(dashboardCta).toHaveText(/Start 14-day free trial/i);
+});
+
+test('Cancel recovery offers the 14-day trial checkout path (SITE-183)', async ({
+  page,
+}) => {
+  await page.goto('/billing/cancel');
+  await expect(page.getByTestId('billing-cancel-copy')).toContainText(
+    /14-day free trial/i,
+  );
+  const cta = page.getByTestId('cancel-checkout-cta');
+  await expect(cta).toHaveAttribute('href', '/checkout');
+  await expect(cta).toHaveText(/Start 14-day free trial/i);
+});
+
+test('Empty states and cancel mention 14-day trial (SITE-183)', async ({
+  page,
+}) => {
+  await seedSignedInSession(page);
+  await page.goto('/account');
+  await page.locator('.account-tab[data-tab="organizations"]').click();
+  await expect(page.getByTestId('account-checkout-cta')).toHaveText(
+    /Start 14-day free trial/i,
+  );
+  await page.goto('/dashboard');
+  await expect(page.getByTestId('dashboard-checkout-cta')).toHaveText(
+    /Start 14-day free trial/i,
+  );
+  await page.goto('/billing/cancel');
+  await expect(page.getByTestId('billing-cancel-copy')).toContainText(
+    /14-day free trial/i,
+  );
+  await expect(page.getByTestId('cancel-checkout-cta')).toHaveText(
+    /Start 14-day free trial/i,
+  );
+});
