@@ -141,3 +141,41 @@ test('Align checkout kicker with trial funnel (SITE-167)', async ({ page }) => {
   await expect(page.locator('.license-subtitle')).toContainText(/14-day Team trial/i);
   await expect(page.locator('#checkout-cta-label')).toContainText(/Stripe Checkout/i);
 });
+
+test('Pricing FAQ asks how Sync relates to the CLI (SITE-168)', async ({ page }) => {
+  await page.goto('/pricing');
+  const faq = page.getByTestId('pricing-sync-cli-faq');
+  await expect(faq).toBeVisible();
+  await expect(faq.getByRole('heading', { level: 3 })).toHaveText(
+    /How does Sync relate to the CLI\?/i,
+  );
+  await expect(faq).toContainText(/Sync/i);
+  await expect(faq).toContainText(/CLI/i);
+  await expect(page.locator('body')).not.toContainText(/How does it work with RTMX\?/i);
+});
+
+test('Pricing FAQ distinguishes free CLI from paid hosted Sync (SITE-168)', async ({
+  page,
+}) => {
+  await page.goto('/pricing');
+  const faq = page.getByTestId('pricing-sync-cli-faq');
+  await expect(faq).toBeVisible();
+  await expect(faq).toContainText(/free/i);
+  await expect(faq).toContainText(/CLI/i);
+  await expect(faq).toContainText(/paid/i);
+  await expect(faq).toContainText(/Hosted Team Sync|hosted/i);
+});
+
+test('Clarify Pricing FAQ Sync vs CLI (SITE-168)', async ({ page }) => {
+  await page.goto('/pricing');
+  const faq = page.getByTestId('pricing-sync-cli-faq');
+  await expect(faq).toBeVisible();
+  await expect(faq.getByRole('heading', { level: 3 })).toHaveText(
+    /How does Sync relate to the CLI\?/i,
+  );
+  await expect(faq).toContainText(/free/i);
+  await expect(faq).toContainText(/CLI/i);
+  await expect(faq).toContainText(/paid/i);
+  await expect(faq).toContainText(/Hosted Team Sync/i);
+  await expect(page.locator('body')).not.toContainText(/How does it work with RTMX\?/i);
+});

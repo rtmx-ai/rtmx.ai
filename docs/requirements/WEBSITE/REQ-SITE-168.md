@@ -15,5 +15,10 @@ rtmx.ai/src/pages/pricing.astro
 
 ## Acceptance Criteria
 
-1. [ ] FAQ title/body uses Sync + CLI framing.
-2. [ ] Answer distinguishes free CLI client vs paid hosted Sync.
+1. [x] FAQ title/body uses Sync + CLI framing.
+2. [x] Answer distinguishes free CLI client vs paid hosted Sync.
+3. [x] Playwright title `Clarify Pricing FAQ Sync vs CLI (SITE-168)` covers the FAQ title and free-vs-paid answer.
+
+## Test Cases
+
+- `tests/e2e/voice_058h_n.spec.ts` — Clarify Pricing FAQ Sync vs CLI (SITE-168)
