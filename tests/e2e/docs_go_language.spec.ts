@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
  * REQ-SITE-193 / REQ-MONO-086b: Architecture documents the Go implementation.
  * REQ-SITE-195 / REQ-MONO-086d: Patterns and whitepapers install the Go binary.
  * REQ-SITE-196 / REQ-MONO-086e: Verify and from-tests docs are multi-language.
+ * REQ-SITE-197 / REQ-MONO-086f: Draft Show HN retires the Python CLI.
  */
 
 const INDEX = path.join(process.cwd(), 'src/content/docs/docs/index.mdx');
@@ -22,6 +23,7 @@ const PATTERNS_PDF = path.join(process.cwd(), 'public/whitepapers/patterns.pdf')
 const LIFECYCLE = path.join(process.cwd(), 'src/content/docs/docs/reference/lifecycle.md');
 const QUICKSTART = path.join(process.cwd(), 'src/content/docs/docs/quickstart.md');
 const CONFIG = path.join(process.cwd(), 'src/content/docs/docs/guides/configuration.md');
+const SHOW_HN_DRAFT = path.join(process.cwd(), 'docs/show-hn-v0.1.0.md');
 
 test.describe('docs index installs Go binary (SITE-192)', () => {
   test('docs index source names the Go release and Homebrew install', () => {
@@ -328,5 +330,16 @@ test.describe('verify and from-tests are multi-language (SITE-196)', () => {
     expect(config?.status()).toBe(200);
     await expect(page.locator('main')).toContainText('one language integration');
     await expect(page.locator('main')).toContainText('They are not the RTMX runtime');
+  });
+});
+
+test.describe('draft Show HN retires Python CLI (SITE-197)', () => {
+  test('draft FAQ does not keep the Python CLI available', () => {
+    const draft = fs.readFileSync(SHOW_HN_DRAFT, 'utf8');
+    expect(draft).not.toContain('Python CLI still available but deprecated');
+    expect(draft).toContain('brew install rtmx-ai/tap/rtmx');
+    expect(draft).toContain('Single static binary');
+    expect(draft).toContain('The earlier Python CLI is retired');
+    expect(draft).toContain('non-Python/Go');
   });
 });

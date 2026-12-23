@@ -1,6 +1,6 @@
 # REQ-SITE-197: Draft Show HN notes do not keep the Python CLI available
 
-## Status: NOT_STARTED
+## Status: COMPLETE
 ## Priority: MEDIUM
 ## Phase: 29
 ## External ID: rtmx-ai/REQ-MONO-086f
@@ -23,9 +23,9 @@ rtmx.ai/docs/show-hn-v0.1.0.md
 
 ## Acceptance Criteria
 
-1. [ ] Draft FAQ does not say `Python CLI still available but deprecated`.
-2. [ ] If the draft remains, Go binary notes stay and Python appears only as retirement history or a user test language.
-3. [ ] Content assertion covers the draft file.
+1. [x] Draft FAQ does not say `Python CLI still available but deprecated`.
+2. [x] If the draft remains, Go binary notes stay and Python appears only as retirement history or a user test language.
+3. [x] Content assertion covers the draft file.
 
 ## Test Cases
 

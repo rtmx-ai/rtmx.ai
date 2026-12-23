@@ -294,7 +294,7 @@ Post on a Tuesday or Wednesday, 8-10am ET (peak HN traffic).
   - "Why not Jira?" -- Different category. RTMX is traceability, not project management. They work together.
   - "How does this scale?" -- CSV works fine for hundreds of requirements. Thousands would need indexing.
   - "What about non-Python/Go?" -- Auto-detects 10+ languages/frameworks. Results JSON format is language-agnostic.
-  - "Why Go?" -- Single static binary, fast startup, cross-platform. Python CLI still available but deprecated.
+  - "Why Go?" -- Single static binary, fast startup, cross-platform. The earlier Python CLI is retired; install the Go binary.
   - "Is this just for AI teams?" -- No. Any team doing TDD benefits. AI workflows just make it more urgent.
   - "How is this different from test coverage?" -- Coverage tells you what code is tested. RTMX tells you what requirements are tested. A project can have 100% code coverage and still be missing features.
   - "Why not YAML/TOML/JSON?" -- CSV diffs cleanly in git, opens in any spreadsheet, and is trivially parseable by AI agents. One row = one requirement.
