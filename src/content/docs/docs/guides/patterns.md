@@ -252,14 +252,12 @@ When implementing requirements:
 
 **Agents claiming completion without verification.**
 
-```python
+```bash
 # WRONG: Agent edits CSV directly
-db = RTMDatabase.load("docs/rtm_database.csv")
-db.update("REQ-AUTH-001", status=Status.COMPLETE)  # Opinion-based
-db.save()
+# status=COMPLETE on REQ-AUTH-001  # Opinion-based
 
 # RIGHT: Agent runs verification
-subprocess.run(["rtmx", "verify", "--update"])  # Evidence-based
+rtmx verify --update  # Evidence-based
 ```
 
 **Why it's harmful**: Agent opinions about completion are unreliable. Tests may not exist, may fail, or may not cover the requirement. Only `rtmx verify` provides evidence-based status.
@@ -324,7 +322,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install RTMX
-        run: pip install rtmx
+        run: curl -fsSL https://rtmx.ai/install.sh | sh
       - name: Verify Requirements
         run: rtmx verify --update
       - name: Check for Regressions

@@ -276,7 +276,7 @@ The RTM provides:
       steps:
         - uses: actions/checkout@v4
         - name: Install RTMX
-          run: pip install rtmx
+          run: curl -fsSL https://rtmx.ai/install.sh | sh
         - name: Verify Requirements
           run: rtmx verify --update
         - name: Check for Regressions

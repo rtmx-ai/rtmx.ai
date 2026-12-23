@@ -1,6 +1,6 @@
 # REQ-SITE-195: Patterns and whitepapers install the Go binary
 
-## Status: NOT_STARTED
+## Status: COMPLETE
 ## Priority: HIGH
 ## Phase: 29
 ## External ID: rtmx-ai/REQ-MONO-086d
@@ -23,10 +23,10 @@ rtmx.ai/src/content/docs/docs/guides/patterns.md; rtmx.ai/whitepapers/rtmx-101.t
 
 ## Acceptance Criteria
 
-1. [ ] Patterns CI install uses the Go binary, not `pip install rtmx`.
-2. [ ] Agent anti-pattern example does not call `RTMDatabase.load` as the product API.
-3. [ ] rtmx-101 and patterns Typst sources and published PDFs do not say `pip install rtmx`.
-4. [ ] Content or PDF text assertion covers the guide and both PDFs.
+1. [x] Patterns CI install uses the Go binary, not `pip install rtmx`.
+2. [x] Agent anti-pattern example does not call `RTMDatabase.load` as the product API.
+3. [x] rtmx-101 and patterns Typst sources and published PDFs do not say `pip install rtmx`.
+4. [x] Content or PDF text assertion covers the guide and both PDFs.
 
 ## Test Cases
 

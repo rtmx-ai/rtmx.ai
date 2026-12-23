@@ -105,7 +105,7 @@ Requirements flow through four statuses:
 
 #code-block(lang: "bash")[
   ```bash
-  pip install rtmx
+  brew install rtmx-ai/tap/rtmx
   ```
 ]
 
