@@ -15,5 +15,10 @@ rtmx.ai/src/pages/roadmap.astro
 
 ## Acceptance Criteria
 
-1. [ ] Subtitle mentions Sync and/or labels CLI archive vs live product roadmap.
-2. [ ] Voice matches Sync-first marketing or clearly scopes the board.
+1. [x] Subtitle mentions Sync and/or labels CLI archive vs live product roadmap.
+2. [x] Voice matches Sync-first marketing or clearly scopes the board.
+3. [x] Playwright title `Make roadmap Sync/product-aware (SITE-170)` covers the Sync-aware subtitle.
+
+## Test Cases
+
+- `tests/e2e/voice_058h_n.spec.ts` — Make roadmap Sync/product-aware (SITE-170)

@@ -188,6 +188,35 @@ test('Home lede says Sync is the product surface (SITE-172)', async ({ page }) =
   await expect(page.getByTestId('hero-sync-card')).toContainText(/RTMX Sync/i);
 });
 
+test('Roadmap subtitle scopes the CLI board and mentions Sync (SITE-170)', async ({
+  page,
+}) => {
+  await page.goto('/roadmap');
+  const note = page.getByTestId('roadmap-sot-note');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText(/CLI/i);
+  await expect(note).toContainText(/Sync/i);
+  await expect(note).toContainText(/archive/i);
+});
+
+test('Roadmap voice stays Sync-first and scopes the CLI board (SITE-170)', async ({
+  page,
+}) => {
+  await page.goto('/roadmap');
+  const note = page.getByTestId('roadmap-sot-note');
+  await expect(note).toContainText(/Open-source CLI phase board/i);
+  await expect(note).toContainText(/managed Sync/i);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/Roadmap/i);
+});
+
+test('Make roadmap Sync/product-aware (SITE-170)', async ({ page }) => {
+  await page.goto('/roadmap');
+  const note = page.getByTestId('roadmap-sot-note');
+  await expect(note).toContainText(/CLI/i);
+  await expect(note).toContainText(/Sync/i);
+  await expect(note).toContainText(/managed Sync/i);
+});
+
 test('Keep Sync primary after home hero (SITE-172)', async ({ page }) => {
   await page.goto('/');
   const lede = page.getByTestId('home-feature-lede');
