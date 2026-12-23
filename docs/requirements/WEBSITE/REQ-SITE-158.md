@@ -14,3 +14,8 @@
 
 - [x] Help text on Connections panel updated
 - [x] Prove-with-GitHub remains distinguished as org affiliation
+- [x] Playwright title `connections vault sync copy (SITE-158)` covers the Connections help and Prove-with-GitHub distinction
+
+## Test Cases
+
+- `tests/e2e/account.spec.ts` — connections vault sync copy (SITE-158)

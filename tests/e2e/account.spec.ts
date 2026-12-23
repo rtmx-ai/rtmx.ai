@@ -843,3 +843,102 @@ test.describe('account page', () => {
     await expect(page.locator('#account-message')).toContainText(/GitHub Issues connected/i);
   });
 });
+
+async function openSignedInAccount(page: Page) {
+  await page.route(/\/orgs$/, async (route) => {
+    if (route.request().url().includes('/auth/github')) {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ organizations: [] }),
+    });
+  });
+  await page.route('**/connections', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ connections: [] }),
+    });
+  });
+  await page.route('**/auth/me', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'u1',
+        email: 'buyer@example.com',
+        display_name: 'Buyer',
+        tier: 'free',
+      }),
+    });
+  });
+  await page.route('**/adoption', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ schema_version: 'adoption-v1', entries: [] }),
+    });
+  });
+  await page.route('**/auth/github/orgs', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ orgs: [] }),
+    });
+  });
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      'rtmx.session',
+      JSON.stringify({
+        token: 'test-session',
+        email: 'buyer@example.com',
+        display_name: 'Buyer',
+      }),
+    );
+  });
+  await page.goto('/account');
+  await expect(page.locator('#account-display-name')).toHaveText('Buyer');
+}
+
+test('Connections help says GitHub sync can use the vault (SITE-158)', async ({
+  page,
+}) => {
+  await openSignedInAccount(page);
+  await selectAccountTab(page, 'connections');
+  const help = page.getByTestId('connections-vault-help');
+  await expect(help).toContainText(/Connect GitHub Issues/i);
+  await expect(help).toContainText(/rtmx sync --service github/i);
+  await expect(help).toContainText(/vault/i);
+  await expect(help).toContainText(/GITHUB_TOKEN/i);
+});
+
+test('Prove with GitHub stays org affiliation apart from Connections (SITE-158)', async ({
+  page,
+}) => {
+  await openSignedInAccount(page);
+  await selectAccountTab(page, 'connections');
+  const help = page.getByTestId('connections-vault-help');
+  await expect(help).toContainText(/not forge\s+affiliation/i);
+  await expect(help).toContainText(/Prove with GitHub/i);
+  await expect(page.getByTestId('connect-github')).toHaveText(/Connect GitHub Issues/i);
+
+  await selectAccountTab(page, 'organizations');
+  await expect(page.getByTestId('org-provenance-help')).toContainText(/Prove with GitHub/i);
+  await expect(page.getByTestId('github-affiliation')).toBeVisible();
+  await expect(page.getByTestId('connect-github')).toBeHidden();
+});
+
+test('connections vault sync copy (SITE-158)', async ({ page }) => {
+  await openSignedInAccount(page);
+  await selectAccountTab(page, 'connections');
+  const help = page.getByTestId('connections-vault-help');
+  await expect(help).toContainText(/rtmx sync --service github/i);
+  await expect(help).toContainText(/GITHUB_TOKEN/i);
+  await expect(help).toContainText(/not forge\s+affiliation/i);
+  await expect(help).toContainText(/Prove with GitHub/i);
+  await selectAccountTab(page, 'organizations');
+  await expect(page.getByTestId('github-affiliation')).toBeVisible();
+});
