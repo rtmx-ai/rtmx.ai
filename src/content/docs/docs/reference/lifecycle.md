@@ -176,7 +176,7 @@ rtmx update REQ-AUTH-001 --status COMPLETE
 
 ### Link Tests Early
 
-Add test markers before implementation:
+Add test markers before implementation. Pytest is one example; other languages use the [Test Markers](/docs/guides/markers) matrix (`go test`, `cargo test`, Jest, and more).
 
 ```python
 @pytest.mark.req("REQ-AUTH-001")

@@ -8,6 +8,7 @@ import zlib from 'node:zlib';
  * REQ-SITE-194 / REQ-MONO-086c: CLI reference rtmx tui ships in the Go binary.
  * REQ-SITE-193 / REQ-MONO-086b: Architecture documents the Go implementation.
  * REQ-SITE-195 / REQ-MONO-086d: Patterns and whitepapers install the Go binary.
+ * REQ-SITE-196 / REQ-MONO-086e: Verify and from-tests docs are multi-language.
  */
 
 const INDEX = path.join(process.cwd(), 'src/content/docs/docs/index.mdx');
@@ -18,6 +19,9 @@ const RTMX_101_TYP = path.join(process.cwd(), 'whitepapers/rtmx-101.typ');
 const PATTERNS_TYP = path.join(process.cwd(), 'whitepapers/patterns.typ');
 const RTMX_101_PDF = path.join(process.cwd(), 'public/whitepapers/rtmx-101.pdf');
 const PATTERNS_PDF = path.join(process.cwd(), 'public/whitepapers/patterns.pdf');
+const LIFECYCLE = path.join(process.cwd(), 'src/content/docs/docs/reference/lifecycle.md');
+const QUICKSTART = path.join(process.cwd(), 'src/content/docs/docs/quickstart.md');
+const CONFIG = path.join(process.cwd(), 'src/content/docs/docs/guides/configuration.md');
 
 test.describe('docs index installs Go binary (SITE-192)', () => {
   test('docs index source names the Go release and Homebrew install', () => {
@@ -279,5 +283,50 @@ test.describe('patterns and whitepapers install Go (SITE-195)', () => {
     const patternsPdf = await page.request.get('/whitepapers/patterns.pdf');
     expect(patternsPdf.status()).toBe(200);
     assertGoInstallPdf(Buffer.from(await patternsPdf.body()), 'curl -fsSL https://rtmx.ai/install.sh | sh');
+  });
+});
+
+test.describe('verify and from-tests are multi-language (SITE-196)', () => {
+  test('patterns verify description is not limited to pytest markers', () => {
+    const patterns = fs.readFileSync(PATTERNS, 'utf8');
+    expect(patterns).not.toContain('Runs all tests with `@pytest.mark.req()` markers');
+    expect(patterns).toContain('language markers');
+    expect(patterns).toContain('/docs/guides/markers');
+  });
+
+  test('lifecycle, quickstart, and configuration treat pytest as one language', () => {
+    const lifecycle = fs.readFileSync(LIFECYCLE, 'utf8');
+    expect(lifecycle).toContain('@pytest.mark.req("REQ-AUTH-001")');
+    expect(lifecycle).toContain('/docs/guides/markers');
+
+    const quickstart = fs.readFileSync(QUICKSTART, 'utf8');
+    expect(quickstart).toContain('@pytest.mark.req("REQ-AUTH-001")');
+    expect(quickstart).toContain('/docs/guides/markers');
+    expect(quickstart).toContain('language matrix');
+
+    const config = fs.readFileSync(CONFIG, 'utf8');
+    expect(config).toContain('one language integration');
+    expect(config).toContain('They are not the RTMX runtime');
+    expect(config).toContain('/docs/guides/markers');
+  });
+
+  test('site pages render multi-language verify and from-tests copy', async ({ page }) => {
+    const patterns = await page.goto('/docs/guides/patterns');
+    expect(patterns?.status()).toBe(200);
+    await expect(page.locator('main')).toContainText('language markers');
+    await expect(page.locator('main')).not.toContainText('Runs all tests with @pytest.mark.req() markers');
+
+    const lifecycle = await page.goto('/docs/reference/lifecycle');
+    expect(lifecycle?.status()).toBe(200);
+    await expect(page.locator('main')).toContainText('Test Markers');
+
+    const quickstart = await page.goto('/docs/quickstart');
+    expect(quickstart?.status()).toBe(200);
+    await expect(page.locator('main')).toContainText('language matrix');
+
+    const config = await page.goto('/docs/guides/configuration');
+    expect(config?.status()).toBe(200);
+    await expect(page.locator('main')).toContainText('one language integration');
+    await expect(page.locator('main')).toContainText('They are not the RTMX runtime');
   });
 });

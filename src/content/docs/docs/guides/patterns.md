@@ -39,9 +39,11 @@ rtmx verify --update
 ```
 
 The `verify` command:
-1. Runs all tests with `@pytest.mark.req()` markers
+1. Runs tests linked to requirements with language markers (see [Test Markers](/docs/guides/markers))
 2. Maps test outcomes to requirements
 3. Updates status based on pass/fail results
+
+Pytest `@pytest.mark.req()` is one marker style. Go, Rust, JavaScript, and the other languages in the matrix work the same way.
 
 | Test Result | Status Transition |
 |-------------|-------------------|

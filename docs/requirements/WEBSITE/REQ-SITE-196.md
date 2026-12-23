@@ -1,6 +1,6 @@
 # REQ-SITE-196: Site verify and from-tests docs are multi-language
 
-## Status: NOT_STARTED
+## Status: COMPLETE
 ## Priority: HIGH
 ## Phase: 29
 ## External ID: rtmx-ai/REQ-MONO-086e
@@ -23,10 +23,10 @@ rtmx.ai/src/content/docs/docs/reference/lifecycle.md; quickstart.md; guides/conf
 
 ## Acceptance Criteria
 
-1. [ ] Patterns verify description is not limited to `@pytest.mark.req()` tests.
-2. [ ] Lifecycle and quickstart may keep a pytest marker example if they also point to the language matrix or another language.
-3. [ ] Configuration may document pytest keys as one language integration, not as the RTMX runtime.
-4. [ ] Content test asserts patterns no longer say verify runs only `@pytest.mark.req()` tests.
+1. [x] Patterns verify description is not limited to `@pytest.mark.req()` tests.
+2. [x] Lifecycle and quickstart may keep a pytest marker example if they also point to the language matrix or another language.
+3. [x] Configuration may document pytest keys as one language integration, not as the RTMX runtime.
+4. [x] Content test asserts patterns no longer say verify runs only `@pytest.mark.req()` tests.
 
 ## Test Cases
 

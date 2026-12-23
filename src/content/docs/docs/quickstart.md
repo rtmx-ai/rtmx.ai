@@ -66,6 +66,8 @@ Health checks verify:
 
 ## 6. Link tests to requirements
 
+Pytest is one example. Other languages use the markers in the [language matrix](/docs/guides/markers).
+
 ```python
 import pytest
 

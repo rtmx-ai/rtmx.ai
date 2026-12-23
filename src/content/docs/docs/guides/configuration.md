@@ -27,7 +27,7 @@ rtmx:
   # Schema type: core, phoenix, or custom
   schema: core
 
-  # Pytest integration
+  # Pytest integration (one language; other suites use Test Markers)
   pytest:
     marker_prefix: "req"
     register_markers: true
@@ -77,6 +77,8 @@ rtmx:
 | `schema` | string | `core` | Schema type |
 
 ### Pytest Settings
+
+These keys configure pytest as one language integration. They are not the RTMX runtime. Other languages use the markers in [Test Markers](/docs/guides/markers).
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
