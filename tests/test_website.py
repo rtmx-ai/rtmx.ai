@@ -125,6 +125,36 @@ def test_grid_alignment() -> None:
     assert missing == [], "grid containers missing not-content:\n" + "\n".join(missing)
 
 
+@pytest.mark.req("REQ-SITE-009")
+@pytest.mark.technique_nominal
+def test_seo_assets() -> None:
+    """robots.txt exists and JSON-LD SoftwareApplication renders in page head."""
+    robots = (ROOT / "public" / "robots.txt").read_text()
+    assert "Sitemap: https://rtmx.ai/sitemap-index.xml" in robots
+    assert "User-agent: *" in robots
+
+    config = (ROOT / "astro.config.mjs").read_text()
+    assert "application/ld+json" in config
+    assert "SoftwareApplication" in config
+    assert "schema.org" in config
+
+    live_robots = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/robots.txt"],
+        text=True,
+        timeout=30,
+    )
+    assert "Sitemap: https://rtmx.ai/sitemap-index.xml" in live_robots
+
+    for url in ("https://rtmx.ai/", "https://rtmx.ai/docs/"):
+        html = subprocess.check_output(
+            ["curl", "-fsSL", url],
+            text=True,
+            timeout=30,
+        )
+        assert "application/ld+json" in html, url
+        assert "SoftwareApplication" in html, url
+
+
 @pytest.mark.req("REQ-SITE-003")
 @pytest.mark.technique_nominal
 def test_landing_page() -> None:
