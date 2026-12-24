@@ -53,6 +53,53 @@ test.describe('OAuth login chrome', () => {
     await expect(page.locator('[data-provider="openai"]')).toHaveCount(0);
   });
 
+  test('GitHub control includes the official mark and label (SITE-118 AC1)', async ({
+    page,
+  }) => {
+    await mockProviders(page, ['github', 'google']);
+    await page.goto('/login');
+    const github = page.locator('[data-provider="github"]');
+    await expect(github).toBeVisible();
+    await expect(github.locator('[data-mark="github"]')).toBeVisible();
+    await expect(github).toContainText('Continue with GitHub');
+    await expect(github.locator('svg[data-mark="github"] path')).toHaveCount(1);
+  });
+
+  test('Google control follows Sign in with Google mark and label (SITE-118 AC2)', async ({
+    page,
+  }) => {
+    await mockProviders(page, ['github', 'google']);
+    await page.goto('/login');
+    const google = page.locator('[data-provider="google"]');
+    await expect(google).toBeVisible();
+    await expect(google.locator('[data-mark="google"]')).toBeVisible();
+    await expect(google).toContainText('Continue with Google');
+    const fills = await google.locator('svg[data-mark="google"] path').evaluateAll((paths) =>
+      paths.map((path) => path.getAttribute('fill')),
+    );
+    expect(fills).toEqual(['#EA4335', '#4285F4', '#FBBC05', '#34A853']);
+  });
+
+  test('login offers no OpenAI ChatGPT or SIWC control (SITE-118 AC3)', async ({ page }) => {
+    await mockProviders(page, ['github', 'google']);
+    await page.goto('/login');
+    await expect(page.getByRole('button', { name: /OpenAI|ChatGPT|SIWC/i })).toHaveCount(0);
+    await expect(page.locator('[data-provider="openai"]')).toHaveCount(0);
+    await expect(page.locator('[data-mark="openai"]')).toHaveCount(0);
+    await expect(page.getByText(/OpenAI|ChatGPT|Sign in with ChatGPT|SIWC/i)).toHaveCount(0);
+  });
+
+  test('branded OIDC chrome (SITE-118)', async ({ page }) => {
+    await mockProviders(page, ['github', 'google']);
+    await page.goto('/login');
+    await expect(page.locator('[data-provider="github"] [data-mark="github"]')).toBeVisible();
+    await expect(page.locator('[data-provider="google"] [data-mark="google"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Continue with GitHub/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Continue with Google/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /OpenAI|ChatGPT|SIWC/i })).toHaveCount(0);
+    await expect(page.locator('[data-provider="openai"]')).toHaveCount(0);
+  });
+
   test('hides unconfigured providers (SITE-119)', async ({ page }) => {
     await mockProviders(page, ['github']);
     await page.goto('/login');

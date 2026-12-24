@@ -21,10 +21,14 @@ identity provider.
 ## Acceptance Criteria
 
 1. [x] GitHub control includes the GitHub mark (official SVG) and clear label.
+      Evidence: Playwright `GitHub control includes the official mark and label (SITE-118 AC1)`.
 2. [x] Google control follows Sign in with Google visual guidance (mark + label).
+      Evidence: Playwright `Google control follows Sign in with Google mark and label (SITE-118 AC2)`.
 3. [x] No control for OpenAI, ChatGPT, or SIWC appears on `/login`.
+      Evidence: Playwright `login offers no OpenAI ChatGPT or SIWC control (SITE-118 AC3)`.
 4. [x] Playwright covers mark presence via stable selectors
       (`data-provider="github"|"google"` and mark elements).
+      Evidence: Playwright `branded OIDC chrome (SITE-118)`.
 
 ## Out of Scope
 
@@ -34,7 +38,7 @@ identity provider.
 
 ## Test Strategy
 
-- `tests/e2e/oauth.spec.ts` — branded chrome + no OpenAI
+- `tests/e2e/oauth.spec.ts` — branded OIDC chrome (SITE-118)
 
 ## Effort Estimate
 
