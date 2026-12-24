@@ -576,6 +576,38 @@ def test_self_serve_managed_checkout() -> None:
     assert "SITE-112 AC6 self-managed license path keeps an editable server URL" in spec
 
 
+@pytest.mark.req("REQ-SITE-123")
+@pytest.mark.technique_nominal
+def test_unified_purchase_hub() -> None:
+    """Checkout hub has three tabs and one CTA whose label follows the active tab."""
+    checkout = (ROOT / "src" / "pages" / "checkout.astro").read_text()
+    assert 'data-testid="checkout-tabs"' in checkout
+    assert 'data-testid="checkout-tab-individual"' in checkout
+    assert 'data-testid="checkout-tab-team"' in checkout
+    assert 'data-testid="checkout-tab-self-hosted"' in checkout
+    assert checkout.count('data-testid="checkout-cta"') == 1
+    assert "Continue to Stripe Checkout" in checkout
+    assert "Continue with your RTMX account" in checkout
+    assert "Issue and download license" in checkout
+
+    live_checkout = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/checkout/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="checkout-tabs"' in live_checkout
+    assert 'data-testid="checkout-tab-individual"' in live_checkout
+    assert 'data-testid="checkout-tab-team"' in live_checkout
+    assert 'data-testid="checkout-tab-self-hosted"' in live_checkout
+    assert live_checkout.count('data-testid="checkout-cta"') == 1
+
+    spec = (ROOT / "tests" / "e2e" / "checkout.spec.ts").read_text()
+    assert "unified purchase hub (SITE-123)" in spec
+    assert "SITE-123 AC1 checkout shows Individual Team and Self-managed tabs" in spec
+    assert "SITE-123 AC2 checkout has exactly one primary CTA" in spec
+    assert "SITE-123 AC3 CTA label follows Stripe or license for the active tab" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():

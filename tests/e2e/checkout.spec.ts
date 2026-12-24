@@ -1552,3 +1552,74 @@ test.describe('SITE-112 self-serve managed checkout', () => {
     await expect(page.locator('#server-url')).toHaveAttribute('type', 'hidden');
   });
 });
+
+test.describe('SITE-123 unified purchase hub', () => {
+  test('SITE-123 AC1 checkout shows Individual Team and Self-managed tabs', async ({
+    page,
+  }) => {
+    await page.goto('/checkout');
+    await expect(page.getByTestId('checkout-hub')).toBeVisible();
+    await expect(page.getByTestId('checkout-tabs')).toBeVisible();
+    await expect(page.getByTestId('checkout-tab-individual')).toHaveText('Individual');
+    await expect(page.getByTestId('checkout-tab-team')).toHaveText('Team');
+    await expect(page.getByTestId('checkout-tab-self-hosted')).toHaveText('Self-managed');
+    await expect(page.getByTestId('checkout-tab-individual')).toHaveAttribute(
+      'data-tab',
+      'individual',
+    );
+    await expect(page.getByTestId('checkout-tab-team')).toHaveAttribute('data-tab', 'team');
+    await expect(page.getByTestId('checkout-tab-self-hosted')).toHaveAttribute(
+      'data-tab',
+      'self-hosted',
+    );
+  });
+
+  test('SITE-123 AC2 checkout has exactly one primary CTA', async ({ page }) => {
+    await page.goto('/checkout');
+    await expect(page.getByTestId('checkout-cta')).toHaveCount(1);
+    await expect(page.locator('#checkout-submit')).toHaveCount(1);
+    await expect(page.getByTestId('checkout-hub').locator('button[type="submit"]')).toHaveCount(
+      1,
+    );
+  });
+
+  test('SITE-123 AC3 CTA label follows Stripe or license for the active tab', async ({
+    page,
+  }) => {
+    await page.goto('/checkout');
+    await expect(page.getByTestId('checkout-tab-team')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('checkout-cta')).toHaveText('Continue to Stripe Checkout');
+
+    await page.getByTestId('checkout-tab-individual').click();
+    await expect(page.getByTestId('checkout-panel-individual')).toBeVisible();
+    await expect(page.getByTestId('checkout-cta')).toHaveText('Continue with your RTMX account');
+
+    await page.getByTestId('checkout-tab-self-hosted').click();
+    await expect(page.getByTestId('checkout-panel-self-hosted')).toBeVisible();
+    await expect(page.getByTestId('checkout-cta')).toHaveText('Issue and download license');
+  });
+
+  test('unified purchase hub (SITE-123)', async ({ page }) => {
+    await page.goto('/checkout');
+    await expect(page.getByTestId('checkout-tabs')).toBeVisible();
+    await expect(page.getByTestId('checkout-cta')).toHaveCount(1);
+    await expect(page.getByTestId('checkout-cta')).toHaveText('Continue to Stripe Checkout');
+
+    await page.getByTestId('checkout-tab-individual').click();
+    await expect(page).toHaveURL(/tab=individual/);
+    await expect(page.getByTestId('checkout-cta')).toHaveText('Continue with your RTMX account');
+
+    await page.getByTestId('checkout-tab-self-hosted').click();
+    await expect(page).toHaveURL(/tab=self-hosted/);
+    await expect(page.getByTestId('checkout-hosted-shared')).toBeHidden();
+    await expect(page.getByTestId('checkout-cta')).toHaveText('Issue and download license');
+
+    await page.getByTestId('checkout-tab-team').click();
+    await expect(page.getByTestId('checkout-cta')).toHaveText('Continue to Stripe Checkout');
+    await expect(page.getByTestId('checkout-cta')).toHaveCount(1);
+  });
+});
+
+
+
+
