@@ -108,6 +108,59 @@ test.describe('OAuth login chrome', () => {
     await expect(page.locator('[data-provider="microsoft"]')).toBeHidden();
   });
 
+  test('unlisted providers stay hidden with no click-through (SITE-119 AC2)', async ({
+    page,
+  }) => {
+    await mockProviders(page, ['github']);
+    await page.goto('/login');
+    await expect(page.getByRole('button', { name: /Continue with GitHub/i })).toBeVisible();
+    await expect(page.locator('[data-provider="google"]')).toBeHidden();
+    await expect(page.locator('[data-provider="microsoft"]')).toBeHidden();
+    await expect(page.getByRole('button', { name: /Continue with Google/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Continue with Microsoft/i })).toHaveCount(0);
+  });
+
+  test('providers request failure shows an error and no IdP buttons (SITE-119 AC3)', async ({
+    page,
+  }) => {
+    await page.route('**/auth/providers**', async (route) => {
+      await route.fulfill({ status: 500, body: 'providers unavailable' });
+    });
+    await page.goto('/login');
+    await expect(page.locator('#login-message')).toHaveText(
+      /Could not load sign-in options \(500\)/,
+    );
+    await expect(page.locator('#oauth-actions')).toBeHidden();
+    await expect(page.locator('[data-provider="github"]')).toBeHidden();
+    await expect(page.locator('[data-provider="google"]')).toBeHidden();
+  });
+
+  test('providers gating (SITE-119)', async ({ page }) => {
+    await mockProviders(page, ['github']);
+    await page.goto('/login');
+    await expect(page.getByRole('button', { name: /Continue with GitHub/i })).toBeVisible();
+    await expect(page.locator('[data-provider="google"]')).toBeHidden();
+    await expect(page.locator('[data-provider="microsoft"]')).toBeHidden();
+  });
+
+  test('login fetches /auth/providers from the managed sync host (SITE-119 AC1)', async ({
+    page,
+  }) => {
+    const providerUrls: string[] = [];
+    await page.route('**/auth/providers**', async (route) => {
+      providerUrls.push(route.request().url());
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ providers: ['github', 'google'] }),
+      });
+    });
+    await page.goto('/login');
+    await expect(page.getByRole('button', { name: /Continue with GitHub/i })).toBeVisible();
+    expect(providerUrls.length).toBeGreaterThan(0);
+    expect(providerUrls[0]).toMatch(/\/auth\/providers/);
+  });
+
   test('shows Microsoft control when configured (SITE-120)', async ({ page }) => {
     await mockProviders(page, ['github', 'microsoft']);
     await page.goto('/login');
