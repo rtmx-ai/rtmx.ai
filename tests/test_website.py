@@ -347,6 +347,53 @@ def test_billing_manage_portal() -> None:
     assert 'name="card"' not in live
 
 
+@pytest.mark.req("REQ-SITE-145")
+@pytest.mark.technique_nominal
+def test_customer_billing_manage_home() -> None:
+    """Signed-in billing home loads Sync billing summary with the session token."""
+    manage = (ROOT / "src" / "pages" / "billing" / "manage.astro").read_text()
+    assert "/billing/summary?org_id=" in manage
+    assert "Authorization: 'Bearer ' + token" in manage
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/billing/manage/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="billing-home"' in live
+    assert "/billing/summary?org_id=" in live
+
+    assert 'data-testid="billing-plan-card"' in manage
+    assert 'id="plan-status"' in manage
+    assert 'data-testid="billing-plan-card"' in live
+    assert 'id="plan-status"' in live
+
+    assert 'data-testid="billing-history"' in manage
+    assert "No invoices yet." in manage
+    assert 'data-testid="billing-history"' in live
+    assert "No invoices yet." in live
+
+    assert 'class="secondary-button" id="portal-btn"' in manage
+    assert 'data-testid="billing-advanced"' in manage
+    assert "Advanced: open portal with admin API key" in manage
+    assert 'class="secondary-button" id="portal-btn"' in live
+    assert "Advanced: open portal with admin API key" in live
+
+    account = (ROOT / "src" / "pages" / "account.astro").read_text()
+    assert 'data-testid="account-billing-link"' in account
+    assert 'href="/billing/manage"' in account
+    live_account = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/account/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="account-billing-link"' in live_account
+    assert 'href="/billing/manage"' in live_account
+
+    spec = (ROOT / "tests" / "e2e" / "billing.spec.ts").read_text()
+    assert "customer billing manage home (SITE-145)" in spec
+    assert "SITE-145 AC6 Playwright covers the signed-in billing home" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():
