@@ -15,5 +15,10 @@ cli-reference.md
 
 ## Acceptance Criteria
 
-1. [ ] Integration/`rtmx sync` row or section mentions hosted/self-managed Sync rooms.
-2. [ ] Tracker adapters remain documented without erasing Sync.
+1. [x] Integration/`rtmx sync` row or section mentions hosted/self-managed Sync rooms.
+2. [x] Tracker adapters remain documented without erasing Sync.
+3. [x] Playwright title `CLI Reference describes Sync rooms and adapters (SITE-182)` covers Sync rooms and adapters.
+
+## Test Cases
+
+- `tests/e2e/voice_058xy.spec.ts` — CLI Reference describes Sync rooms and adapters (SITE-182)

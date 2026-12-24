@@ -110,6 +110,43 @@ test('Cancel recovery offers the 14-day trial checkout path (SITE-183)', async (
   await expect(cta).toHaveText(/Start 14-day free trial/i);
 });
 
+test('CLI reference mentions hosted and self-managed Sync rooms (SITE-182)', async ({
+  page,
+}) => {
+  const resp = await page.goto('/docs/guides/cli-reference');
+  expect(resp?.status()).toBe(200);
+  const main = page.locator('main');
+  await expect(main).toContainText(/Sync room/i);
+  await expect(main).toContainText(/hosted/i);
+  await expect(main).toContainText(/self-managed/i);
+});
+
+test('CLI reference keeps tracker adapters without erasing Sync (SITE-182)', async ({
+  page,
+}) => {
+  const resp = await page.goto('/docs/guides/cli-reference');
+  expect(resp?.status()).toBe(200);
+  const main = page.locator('main');
+  await expect(main).toContainText('rtmx sync github');
+  await expect(main).toContainText('rtmx sync jira');
+  await expect(main).toContainText(/tracker adapters/i);
+  await expect(main).toContainText(/Sync room/i);
+  await expect(main).not.toContainText(/Synchronize with GitHub Issues or Jira/i);
+});
+
+test('CLI Reference describes Sync rooms and adapters (SITE-182)', async ({
+  page,
+}) => {
+  const resp = await page.goto('/docs/guides/cli-reference');
+  expect(resp?.status()).toBe(200);
+  const main = page.locator('main');
+  await expect(main).toContainText(/hosted/i);
+  await expect(main).toContainText(/self-managed/i);
+  await expect(main).toContainText(/Sync room/i);
+  await expect(main).toContainText('rtmx sync github');
+  await expect(main).toContainText('rtmx sync jira');
+});
+
 test('Empty states and cancel mention 14-day trial (SITE-183)', async ({
   page,
 }) => {
