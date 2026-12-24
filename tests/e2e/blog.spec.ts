@@ -1,9 +1,27 @@
 import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
 
 /**
  * REQ-SITE-027: Blog in nav; /docs/blog index lists posts newest-first with dates.
  * REQ-MONO-042: docs namespace under /docs (legacy /blog redirects).
  */
+
+const BLOG_DIR = path.join(process.cwd(), 'src/content/docs/docs/blog');
+
+function blogPostsFromContent(): { title: string; date: string }[] {
+  return fs
+    .readdirSync(BLOG_DIR)
+    .filter((name) => /\.(md|mdx)$/.test(name) && !/^index\./.test(name))
+    .map((name) => {
+      const body = fs.readFileSync(path.join(BLOG_DIR, name), 'utf8');
+      const title = body.match(/^title:\s*"([^"]+)"/m)?.[1] ?? body.match(/^title:\s*(.+)$/m)?.[1];
+      const date = body.match(/^date:\s*(\d{4}-\d{2}-\d{2})/m)?.[1];
+      expect(title, `${name} title`).toBeTruthy();
+      expect(date, `${name} date`).toBeTruthy();
+      return { title: title!.trim(), date: date! };
+    });
+}
 
 test.describe('Blog navigation and index (SITE-027)', () => {
   test('header Blog link reaches /docs/blog index', async ({ page }) => {
@@ -44,10 +62,78 @@ test.describe('Blog navigation and index (SITE-027)', () => {
     expect(middle! >= older!).toBeTruthy();
   });
 
-  test('sidebar Blog section is present', async ({ page }) => {
+  test('blog index lists all posts (SITE-027 AC2)', async ({ page }) => {
+    const posts = blogPostsFromContent();
+    expect(posts.length).toBeGreaterThan(0);
     await page.goto('/docs/blog');
-    const sidebar = page.locator('nav.sidebar, .sidebar-content, starlight-menu').first();
-    await expect(sidebar.getByText('Blog', { exact: true }).first()).toBeVisible();
+    const list = page.getByTestId('blog-post-list');
+    await expect(list).toBeVisible();
+    await expect(page.getByTestId('blog-post-item')).toHaveCount(posts.length);
+    for (const post of posts) {
+      await expect(page.getByTestId('blog-post-link').filter({ hasText: post.title })).toHaveCount(1);
+    }
+  });
+
+  test('blog posts are reverse-chronological (SITE-027 AC3)', async ({ page }) => {
+    const expected = blogPostsFromContent()
+      .slice()
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    await page.goto('/docs/blog');
+    const dates = page.getByTestId('blog-post-date');
+    await expect(dates).toHaveCount(expected.length);
+    const listed = await dates.evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute('datetime') ?? ''),
+    );
+    expect(listed).toEqual(expected.map((post) => post.date));
+    for (let i = 1; i < listed.length; i++) {
+      expect(listed[i - 1]! >= listed[i]!).toBeTruthy();
+    }
+  });
+
+  test('each blog post shows title and date (SITE-027 AC4)', async ({ page }) => {
+    const posts = blogPostsFromContent();
+    await page.goto('/docs/blog');
+    const items = page.getByTestId('blog-post-item');
+    await expect(items).toHaveCount(posts.length);
+    for (let i = 0; i < posts.length; i++) {
+      const item = items.nth(i);
+      const title = (await item.getByTestId('blog-post-link').innerText()).trim();
+      const date = await item.getByTestId('blog-post-date').getAttribute('datetime');
+      expect(title.length).toBeGreaterThan(0);
+      expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(posts.some((post) => post.title === title && post.date === date)).toBeTruthy();
+    }
+  });
+
+  test('sidebar Blog link is visible (SITE-027 AC1)', async ({ page }) => {
+    await page.goto('/docs/');
+    const sidebar = page.locator('nav.sidebar');
+    await expect(sidebar.getByText('Blog', { exact: true })).toBeVisible();
+    await expect(sidebar.getByRole('link', { name: 'All posts' })).toBeVisible();
+    await sidebar.getByRole('link', { name: 'All posts' }).click();
+    await expect(page).toHaveURL(/\/docs\/blog\/?$/);
+  });
+
+  test('test_blog_navigation', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('nav-blog')).toBeVisible();
+    await page.goto('/docs/');
+    const sidebar = page.locator('nav.sidebar');
+    await expect(sidebar.getByText('Blog', { exact: true })).toBeVisible();
+    await page.goto('/docs/blog');
+    const posts = blogPostsFromContent();
+    await expect(page.getByTestId('blog-post-item')).toHaveCount(posts.length);
+    const titles = await page.getByTestId('blog-post-link').allTextContents();
+    const dates = await page.getByTestId('blog-post-date').evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute('datetime') ?? ''),
+    );
+    expect(titles.map((title) => title.trim()).sort()).toEqual(posts.map((post) => post.title).sort());
+    expect(dates).toEqual(
+      posts
+        .slice()
+        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+        .map((post) => post.date),
+    );
   });
 
   test('SITE-151: legacy /blog redirects to /docs/blog', async ({ page }) => {
