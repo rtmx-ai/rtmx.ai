@@ -712,4 +712,270 @@ test.describe('customer billing portal', () => {
     await expect(page.getByTestId('upgrade-team-cta')).toHaveAttribute('href', /tab=team/);
     await expect(page.getByTestId('self-host-cta')).toBeVisible();
   });
+
+  test('SITE-108 AC1 signed-in portal CTA posts billing portal and redirects', async ({
+    page,
+  }) => {
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'owner@example.com',
+          display_name: 'Owner',
+          tier: 'team',
+        }),
+      });
+    });
+    await page.route(/\/orgs$/, async (route) => {
+      if (route.request().url().includes('/auth/github')) {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          organizations: [
+            { id: 'org-1', name: 'Acme', slug: 'acme', role: 'owner', visibility: 'private' },
+          ],
+        }),
+      });
+    });
+    await page.route('**/billing/summary**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          schema_version: 'billing-summary-v1',
+          org_id: 'org-1',
+          org_slug: 'acme',
+          entitlement_source: 'hosted_subscription',
+          status: 'active',
+          team_active: true,
+          tier: 'team',
+          offering: 'managed_sync',
+          quantity: 3,
+          invoices: [],
+        }),
+      });
+    });
+    await page.route('https://billing.stripe.com/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<html><body>stripe billing portal</body></html>',
+      });
+    });
+    let portalPost: { method: string; auth: string | undefined; body: Record<string, string> } | null =
+      null;
+    await page.route('**/billing/portal', async (route) => {
+      const request = route.request();
+      portalPost = {
+        method: request.method(),
+        auth: request.headers()['authorization'],
+        body: request.postDataJSON() as Record<string, string>,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          url: 'https://billing.stripe.com/p/session/bps_test_site108',
+          session_id: 'bps_test_site108',
+          note: 'Cancel takes effect at period end; writes stay allowed until then.',
+        }),
+      });
+    });
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({
+          token: 'test-session',
+          email: 'owner@example.com',
+          display_name: 'Owner',
+        }),
+      );
+    });
+
+    await page.goto('/billing/manage');
+    await expect(page.getByTestId('open-stripe-portal')).toBeVisible();
+    await page.getByTestId('open-stripe-portal').click();
+    await page.waitForURL(/billing\.stripe\.com\/p\/session\/bps_test_site108/);
+    expect(portalPost).not.toBeNull();
+    expect(portalPost?.method).toBe('POST');
+    expect(portalPost?.auth).toBe('Bearer test-session');
+    expect(portalPost?.body.org_id).toBe('org-1');
+    expect(portalPost?.body.return_url).toMatch(/\/billing\/manage$/);
+  });
+
+  test('SITE-108 AC2 unauthenticated visitors cannot open a portal session', async ({
+    page,
+  }) => {
+    let called = false;
+    await page.route('**/billing/portal', async (route) => {
+      called = true;
+      await route.fulfill({ status: 401, body: 'Authentication required' });
+    });
+
+    await page.goto('/billing/manage');
+    await expect(page.getByTestId('billing-signed-out')).toBeVisible();
+    await expect(page.getByTestId('open-stripe-portal')).toBeHidden();
+    await expect(
+      page.getByTestId('billing-signed-out').getByRole('link', { name: /Sign in/i }),
+    ).toHaveAttribute('href', '/login?next=/billing/manage');
+    expect(called).toBe(false);
+  });
+
+  test('SITE-108 AC3 billing copy states cancel takes effect at period end', async ({
+    page,
+  }) => {
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'owner@example.com',
+          display_name: 'Owner',
+          tier: 'team',
+        }),
+      });
+    });
+    await page.route(/\/orgs$/, async (route) => {
+      if (route.request().url().includes('/auth/github')) {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          organizations: [
+            { id: 'org-1', name: 'Acme', slug: 'acme', role: 'owner', visibility: 'private' },
+          ],
+        }),
+      });
+    });
+    await page.route('**/billing/summary**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          schema_version: 'billing-summary-v1',
+          org_id: 'org-1',
+          org_slug: 'acme',
+          entitlement_source: 'hosted_subscription',
+          status: 'active',
+          team_active: true,
+          tier: 'team',
+          quantity: 3,
+          invoices: [],
+        }),
+      });
+    });
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({ token: 'test-session', email: 'owner@example.com' }),
+      );
+    });
+
+    await page.goto('/billing/manage');
+    await expect(page.getByTestId('open-stripe-portal')).toBeVisible();
+    await expect(page.locator('.billing-actions')).toContainText(
+      /cancel \(takes effect at period end\)/i,
+    );
+    await expect(page.locator('body')).toContainText(/never collects a card number/i);
+    await expect(page.locator('input[autocomplete="cc-number"]')).toHaveCount(0);
+    await expect(page.locator('input[name="card"]')).toHaveCount(0);
+  });
+
+  test('billing manage portal', async ({ page }) => {
+    let portalCalls = 0;
+    await page.route('**/billing/portal', async (route) => {
+      portalCalls += 1;
+      expect(route.request().method()).toBe('POST');
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          url: 'https://billing.stripe.com/p/session/bps_cover_site108',
+          session_id: 'bps_cover_site108',
+        }),
+      });
+    });
+
+    await page.goto('/billing/manage');
+    await expect(page.getByTestId('billing-signed-out')).toBeVisible();
+    await expect(page.getByTestId('open-stripe-portal')).toBeHidden();
+    expect(portalCalls).toBe(0);
+
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'owner@example.com',
+          display_name: 'Owner',
+          tier: 'team',
+        }),
+      });
+    });
+    await page.route(/\/orgs$/, async (route) => {
+      if (route.request().url().includes('/auth/github')) {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          organizations: [
+            { id: 'org-1', name: 'Acme', slug: 'acme', role: 'owner', visibility: 'private' },
+          ],
+        }),
+      });
+    });
+    await page.route('**/billing/summary**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          schema_version: 'billing-summary-v1',
+          org_id: 'org-1',
+          org_slug: 'acme',
+          entitlement_source: 'hosted_subscription',
+          status: 'active',
+          team_active: true,
+          tier: 'team',
+          quantity: 3,
+          invoices: [],
+        }),
+      });
+    });
+    await page.route('https://billing.stripe.com/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<html><body>stripe billing portal</body></html>',
+      });
+    });
+    await page.evaluate(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({ token: 'test-session', email: 'owner@example.com' }),
+      );
+    });
+    await page.goto('/billing/manage');
+    await expect(page.getByTestId('open-stripe-portal')).toBeVisible();
+    await expect(page.locator('.billing-actions')).toContainText(
+      /cancel \(takes effect at period end\)/i,
+    );
+    await expect(page.locator('body')).toContainText(/never collects a card number/i);
+    await page.getByTestId('open-stripe-portal').click();
+    await page.waitForURL(/billing\.stripe\.com\/p\/session\/bps_cover_site108/);
+    expect(portalCalls).toBe(1);
+  });
 });

@@ -315,6 +315,38 @@ def test_pricing_hosted_vs_license() -> None:
     assert "mailto:sales@" not in live
 
 
+@pytest.mark.req("REQ-SITE-108")
+@pytest.mark.technique_nominal
+def test_billing_manage_portal() -> None:
+    """Signed-in billing CTA opens Stripe Billing Portal via POST /billing/portal."""
+    manage = (ROOT / "src" / "pages" / "billing" / "manage.astro").read_text()
+    assert 'data-testid="open-stripe-portal"' in manage
+    assert "Open Stripe Billing Portal" in manage
+    assert "fetch(server + '/billing/portal'" in manage
+    assert "method: 'POST'" in manage
+    assert "window.location.assign(body.url)" in manage
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/billing/manage/"],
+        text=True,
+        timeout=30,
+    )
+    assert "Open Stripe Billing Portal" in live
+    assert "/billing/portal" in live
+
+    assert 'data-testid="billing-signed-out"' in manage
+    assert 'href="/login?next=/billing/manage"' in manage
+    assert "Sign in to view your subscription and invoices." in live
+    assert 'href="/login?next=/billing/manage"' in live
+
+    assert "takes effect at period end" in manage
+    assert "never collects a card number" in manage
+    assert "takes effect at period end" in live
+    assert "never collects a card number" in live
+    assert 'autocomplete="cc-number"' not in live
+    assert 'name="card"' not in live
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():
