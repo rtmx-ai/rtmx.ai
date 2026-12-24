@@ -394,6 +394,52 @@ def test_customer_billing_manage_home() -> None:
     assert "SITE-145 AC6 Playwright covers the signed-in billing home" in spec
 
 
+@pytest.mark.req("REQ-SITE-107")
+@pytest.mark.technique_nominal
+def test_checkout_success_cancel() -> None:
+    """Success does not entitle; PaaS credentials appear after fulfillment."""
+    success = (ROOT / "src" / "pages" / "billing" / "success.astro").read_text()
+    assert "/billing/webhooks" not in success
+    assert "stripe.com" not in success
+    assert "/billing/fulfillment?org_id=" in success
+    assert "/keys" in success
+    assert "api_key: issuedKey" in success
+    assert "will not be shown again" in success
+
+    cancel = (ROOT / "src" / "pages" / "billing" / "cancel.astro").read_text()
+    assert "Nothing was charged" in cancel
+    assert "No hosted tenant was created" in cancel
+    assert "stays unlicensed" in cancel
+
+    checkout = (ROOT / "src" / "pages" / "checkout.astro").read_text()
+    assert "success_url: `${origin}/billing/success?session_id={CHECKOUT_SESSION_ID}`" in checkout
+    assert "cancel_url: `${origin}/billing/cancel`" in checkout
+    assert "app.rtmx.ai" not in checkout
+
+    live_cancel = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/billing/cancel/"],
+        text=True,
+        timeout=30,
+    )
+    assert "Nothing was charged" in live_cancel
+    assert "No hosted tenant was created" in live_cancel
+
+    live_success = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/billing/success/"],
+        text=True,
+        timeout=30,
+    )
+    assert "Payment received" in live_success
+    assert "Card numbers are never shown" in live_success
+
+    spec = (ROOT / "tests" / "e2e" / "checkout.spec.ts").read_text()
+    assert "success and cancel pages" in spec
+    assert "SITE-107 AC1 GET success does not mark paid" in spec
+    assert "SITE-107 AC2 PaaS success shows sync URL and one-time API key" in spec
+    assert "SITE-107 AC3 cancel leaves the org unlicensed" in spec
+    assert "SITE-107 AC4 Checkout Session uses billing success and cancel routes" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():

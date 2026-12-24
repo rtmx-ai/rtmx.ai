@@ -8,7 +8,8 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
       <h1>Payment received</h1>
       <p class="license-subtitle" data-testid="billing-success-copy">
         Thanks — we are confirming your Sync entitlement. When it is ready, your
-        managed room details appear below. Then run <code>rtmx login</code> and
+        managed room URL and a one-time API key appear below. Copy the key now;
+        it will not be shown again. Then run <code>rtmx login</code> and
         <code>rtmx sync</code>. Card numbers are never shown or stored on this page.
       </p>
     </section>
@@ -57,6 +58,23 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
   } else {
     const { server, org, apiKey } = JSON.parse(saved) as { server: string; org: string; apiKey: string };
     let attempts = 0;
+    const mintMemberKey = async (orgRef: string): Promise<string> => {
+      const mint = await fetch(`${server}/keys`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: `checkout-${orgRef}`,
+          scope: 'write',
+          org_id: orgRef,
+        }),
+      });
+      if (!mint.ok) return '';
+      const minted = (await mint.json()) as { key?: string };
+      return minted.key || '';
+    };
     const poll = async () => {
       attempts += 1;
       try {
@@ -65,14 +83,34 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
           { headers: { Authorization: `Bearer ${apiKey}` } },
         );
         if (response.ok) {
-          const body = await response.json();
+          const body = await response.json() as {
+            sync_url?: string;
+            org_slug?: string;
+            org_id?: string;
+            api_key?: string;
+          };
+          const orgRef = String(body.org_id || org);
+          let issuedKey = typeof body.api_key === 'string' ? body.api_key : '';
+          if (!issuedKey) {
+            try {
+              issuedKey = await mintMemberKey(orgRef);
+            } catch {
+              issuedKey = '';
+            }
+          }
           creds.hidden = false;
           creds.textContent = JSON.stringify(
-            { sync_url: body.sync_url, org_slug: body.org_slug, state: body.state },
+            {
+              sync_url: body.sync_url,
+              api_key: issuedKey,
+              org_slug: body.org_slug,
+            },
             null,
             2,
           );
-          message.textContent = 'Your Sync room is entitled. Run rtmx login then rtmx sync.';
+          message.textContent = issuedKey
+            ? 'Your Sync room is entitled. Copy the API key now; it will not be shown again. Run rtmx login then rtmx sync.'
+            : 'Your Sync room is entitled. Run rtmx login then rtmx sync.';
           return;
         }
       } catch {

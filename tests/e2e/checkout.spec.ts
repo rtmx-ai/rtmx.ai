@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 /**
  * REQ-SITE-106 / REQ-SITE-107: hosted Team Checkout chrome on rtmx.ai.
@@ -549,6 +549,173 @@ test.describe('checkout success and cancel', () => {
     );
     await expect(page.getByTestId('cancel-checkout-cta')).toContainText(
       /14-day free trial/i,
+    );
+  });
+});
+
+async function seedCheckoutReturn(page: Page) {
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      'rtmx.checkout',
+      JSON.stringify({
+        server: 'https://sync.example.test',
+        org: 'acme',
+        apiKey: 'session-or-key',
+      }),
+    );
+  });
+}
+
+test.describe('SITE-107 checkout success and cancel', () => {
+  test('SITE-107 AC1 GET success does not mark paid', async ({ page }) => {
+    const paidCalls: string[] = [];
+    await page.route('**/billing/webhooks/**', async (route) => {
+      paidCalls.push(route.request().url());
+      await route.abort();
+    });
+    await page.route('**/billing/checkout', async (route) => {
+      paidCalls.push(route.request().url());
+      await route.abort();
+    });
+    await page.route('**/*stripe*/**', async (route) => {
+      paidCalls.push(route.request().url());
+      await route.abort();
+    });
+    await page.route('**/billing/fulfillment**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          sync_url: 'wss://sync.example.test/sync/acme/mvp',
+          org_slug: 'acme',
+          org_id: 'org-1',
+          state: 'active',
+        }),
+      });
+    });
+    await seedCheckoutReturn(page);
+
+    await page.goto('/billing/success?session_id=cs_test_playwright');
+    await expect(page.locator('#credentials')).toContainText(
+      'wss://sync.example.test/sync/acme/mvp',
+    );
+    expect(paidCalls).toEqual([]);
+    await expect(page.locator('body')).not.toContainText(/\b(?:4[0-9]{3}|card number|PAN)\b/i);
+  });
+
+  test('SITE-107 AC2 PaaS success shows sync URL and one-time API key', async ({ page }) => {
+    let minted = 0;
+    await page.route('**/billing/fulfillment**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          sync_url: 'wss://sync.example.test/sync/acme/mvp',
+          org_slug: 'acme',
+          org_id: 'org-1',
+          state: 'active',
+        }),
+      });
+    });
+    await page.route('**/keys', async (route) => {
+      expect(route.request().method()).toBe('POST');
+      expect(route.request().headers()['authorization']).toBe('Bearer session-or-key');
+      const body = route.request().postDataJSON();
+      expect(body.scope).toBe('write');
+      expect(body.org_id).toBe('org-1');
+      minted += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'key-1',
+          name: 'checkout-org-1',
+          scope: 'write',
+          key: 'rtmx_wr_once_only_secret',
+          prefix: 'rtmx_wr_',
+          org_id: 'org-1',
+        }),
+      });
+    });
+    await seedCheckoutReturn(page);
+
+    await page.goto('/billing/success?session_id=cs_test_playwright');
+    await expect(page.locator('#credentials')).toContainText(
+      'wss://sync.example.test/sync/acme/mvp',
+    );
+    await expect(page.locator('#credentials')).toContainText('rtmx_wr_once_only_secret');
+    await expect(page.locator('#success-message')).toContainText(/will not be shown again/i);
+    expect(minted).toBe(1);
+    await expect(page.locator('body')).not.toContainText(/\b(?:4[0-9]{3}|card number|PAN)\b/i);
+  });
+
+  test('SITE-107 AC3 cancel leaves the org unlicensed', async ({ page }) => {
+    await page.goto('/billing/cancel');
+    const copy = page.getByTestId('billing-cancel-copy');
+    await expect(copy).toContainText('Nothing was charged');
+    await expect(copy).toContainText('No hosted tenant was created');
+    await expect(copy).toContainText(/stays unlicensed/i);
+    await expect(page.getByTestId('cancel-checkout-cta')).toHaveAttribute('href', '/checkout');
+  });
+
+  test('SITE-107 AC4 Checkout Session uses billing success and cancel routes', async ({ page }) => {
+    let sessionBody: { success_url?: string; cancel_url?: string } | null = null;
+    await page.route('**/billing/checkout', async (route) => {
+      sessionBody = route.request().postDataJSON();
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          url: '/billing/success?session_id=cs_test_playwright',
+          session_id: 'cs_test_playwright',
+        }),
+      });
+    });
+
+    await page.goto('/checkout');
+    await expect(page.getByTestId('checkout-cta')).toBeEnabled();
+    await page.locator('#org-ref').fill('acme');
+    await page.locator('#api-key').fill('rtmx_ad_testkey');
+    await page.getByTestId('checkout-cta').click();
+    await page.waitForURL('**/billing/success?session_id=cs_test_playwright');
+    expect(sessionBody?.success_url).toMatch(/\/billing\/success\?session_id=\{CHECKOUT_SESSION_ID\}$/);
+    expect(sessionBody?.cancel_url).toMatch(/\/billing\/cancel$/);
+    expect(sessionBody?.success_url).not.toMatch(/app\.rtmx\.ai/);
+    expect(sessionBody?.cancel_url).not.toMatch(/app\.rtmx\.ai/);
+  });
+
+  test('success and cancel pages', async ({ page }) => {
+    await page.route('**/billing/fulfillment**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          sync_url: 'wss://sync.example.test/sync/acme/mvp',
+          org_slug: 'acme',
+          org_id: 'org-1',
+          state: 'active',
+        }),
+      });
+    });
+    await page.route('**/keys', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ key: 'rtmx_wr_once_only_secret', scope: 'write' }),
+      });
+    });
+    await seedCheckoutReturn(page);
+
+    await page.goto('/billing/success?session_id=cs_test_playwright');
+    await expect(page.locator('#credentials')).toContainText(
+      'wss://sync.example.test/sync/acme/mvp',
+    );
+    await expect(page.locator('#credentials')).toContainText('rtmx_wr_once_only_secret');
+
+    await page.goto('/billing/cancel');
+    await expect(page.getByTestId('billing-cancel-copy')).toContainText('Nothing was charged');
+    await expect(page.getByTestId('billing-cancel-copy')).toContainText(
+      'No hosted tenant was created',
     );
   });
 });
