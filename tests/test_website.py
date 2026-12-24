@@ -4,12 +4,44 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import json
+import subprocess
+
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPLOY_WORKFLOW = ROOT / ".github" / "workflows" / "deploy.yml"
 BLOG_DIR = ROOT / "src" / "content" / "docs" / "blog"
 CONTENT_CALENDAR = ROOT / "docs" / "blog-content-calendar.md"
+
+
+@pytest.mark.req("REQ-SITE-001")
+@pytest.mark.technique_nominal
+def test_astro_build() -> None:
+    """Astro + Starlight project builds a static site."""
+    package = json.loads((ROOT / "package.json").read_text())
+    deps = {**package.get("dependencies", {}), **package.get("devDependencies", {})}
+    assert "astro" in deps
+    assert "@astrojs/starlight" in deps
+
+    config = (ROOT / "astro.config.mjs").read_text()
+    assert "starlight" in config
+    assert "@astrojs/starlight" in config
+    assert "starlight(" in config
+
+    result = subprocess.run(
+        ["npm", "run", "build"],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert result.returncode == 0, result.stdout + "\n" + result.stderr
+    index = ROOT / "dist" / "index.html"
+    assert index.is_file(), "astro build must emit dist/index.html"
+    html = index.read_text()
+    assert "starlight" in html.lower() or "RTMX" in html
 
 
 @pytest.mark.req("REQ-SITE-109")

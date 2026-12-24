@@ -8,7 +8,7 @@
 Website shall use Astro with Starlight theme
 
 ## Acceptance Criteria
-- [ ] Astro project builds
+- [x] Astro project builds
 
 ## Test Cases
 - `tests/test_website.py::test_astro_build`
