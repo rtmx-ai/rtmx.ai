@@ -28,16 +28,29 @@ post-pay dashboard (SITE-101).
 ## Acceptance Criteria
 
 1. [x] `/login` offers GitHub and Google sign-in controls.
+      Evidence: Playwright `offers GitHub and Google sign-in (SITE-102 AC1)` and
+      `starts Google OAuth against the managed sync host (SITE-102 AC1)`.
 2. [x] Completing OAuth stores a session token usable as
       `Authorization: Bearer` against `PUBLIC_RTMX_SYNC_HTTP_URL`
       without `X-RTMX-Bootstrap-Token`. (Server exchange + website
       callback; requires IdP app secrets in production.)
-3. [x] Unauthenticated visitors hitting `/checkout` are redirected to
-      `/login?next=/checkout` when OAuth is configured (503 keeps
-      private-beta key paste).
-4. [x] Playwright covers login chrome and the checkout redirect gate.
+      Evidence: Playwright `completing OAuth stores a Bearer session without bootstrap (SITE-102 AC2)`.
+      Server contract: `rtmx-sync/tests/test_oauth_exchange.py::test_callback_exchanges_code_without_bootstrap_header`.
+3. [x] Unauthenticated visitors MAY browse `/checkout`. Continuing a hosted
+      purchase (CTA) sends them to `/login?next=` with `next` preserving
+      `/checkout?tab=`. When OAuth is unconfigured (503), `/checkout`
+      keeps the private-beta key paste path. This matches SITE-112:
+      auth happens on CTA, not on page load.
+      Evidence: Playwright `anonymous visitors browse /checkout; CTA sends them to login (SITE-102 AC3)` and
+      `keeps private-beta key path when OAuth is unconfigured (SITE-102 AC3)`.
+4. [x] Playwright covers login chrome, the stored session, and the checkout
+      CTA sign-in gate.
+      Evidence: Playwright `OAuth login stores a session without bootstrap (SITE-102)`.
 5. [x] Body-email auth bootstrap remains disabled for anonymous callers
-      on the managed host.
+      on the managed host. The website callback posts only `code` and
+      `state`. Anonymous POSTs to `https://sync.rtmx.ai/auth/callback/github`
+      with a body email do not mint a `session_token`.
+      Evidence: `tests/test_website.py::test_oauth_login`.
 
 ## Out of Scope
 
@@ -48,7 +61,8 @@ post-pay dashboard (SITE-101).
 
 ## Test Strategy
 
-- `tests/e2e/oauth.spec.ts` — login chrome + checkout redirect
+- `tests/e2e/oauth.spec.ts` — login chrome, callback session, checkout CTA gate
+- `tests/test_website.py::test_oauth_login` — callback source + managed-host bootstrap probe
 - `rtmx-sync/tests/test_oauth_exchange.py` — code exchange without bootstrap
 - Cross-project: `system/features/self-serve-managed-checkout/`
 

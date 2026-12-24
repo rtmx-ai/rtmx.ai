@@ -16,11 +16,32 @@ async function mockProviders(page: import('@playwright/test').Page, providers: s
 }
 
 test.describe('OAuth login chrome', () => {
-  test('offers GitHub and Google sign-in (AC1)', async ({ page }) => {
+  test('offers GitHub and Google sign-in (SITE-102 AC1)', async ({ page }) => {
     await mockProviders(page, ['github', 'google']);
     await page.goto('/login');
     await expect(page.getByRole('button', { name: /Continue with GitHub/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Continue with Google/i })).toBeVisible();
+  });
+
+  test('starts Google OAuth against the managed sync host (SITE-102 AC1)', async ({ page }) => {
+    await mockProviders(page, ['github', 'google']);
+    await page.route('**/auth/login/google**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          authorization_url:
+            'https://accounts.google.com/o/oauth2/v2/auth?client_id=test&state=ghi',
+          state: 'ghi',
+          provider: 'google',
+          next: '/checkout',
+        }),
+      });
+    });
+
+    await page.goto('/login?next=/checkout');
+    await page.getByRole('button', { name: /Continue with Google/i }).click();
+    await page.waitForURL(/accounts\.google\.com/);
   });
 
   test('shows official provider marks and no OpenAI (SITE-118)', async ({ page }) => {
@@ -48,7 +69,7 @@ test.describe('OAuth login chrome', () => {
     await expect(page.locator('[data-provider="google"]')).toBeHidden();
   });
 
-  test('starts GitHub OAuth against the managed sync host (AC2)', async ({ page }) => {
+  test('starts GitHub OAuth against the managed sync host (SITE-102)', async ({ page }) => {
     await mockProviders(page, ['github', 'google']);
     await page.route('**/auth/login/github**', async (route) => {
       await route.fulfill({
@@ -71,8 +92,71 @@ test.describe('OAuth login chrome', () => {
   });
 });
 
+test.describe('OAuth callback session', () => {
+  test('completing OAuth stores a Bearer session without bootstrap (SITE-102 AC2)', async ({
+    page,
+  }) => {
+    const callbackBodies: unknown[] = [];
+    const callbackHeaders: Record<string, string>[] = [];
+    const meHeaders: Record<string, string>[] = [];
+
+    await page.addInitScript(() => {
+      sessionStorage.setItem('rtmx.oauth.provider', 'github');
+      sessionStorage.setItem('rtmx.oauth.next', '/pricing');
+    });
+
+    await page.route('**/auth/callback/**', async (route) => {
+      const request = route.request();
+      callbackHeaders.push(request.headers());
+      callbackBodies.push(request.postDataJSON());
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          session_token: 'site-102-token',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          user_id: 'u1',
+          next: '/pricing',
+        }),
+      });
+    });
+
+    await page.route('**/auth/me', async (route) => {
+      meHeaders.push(route.request().headers());
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          tier: 'free',
+        }),
+      });
+    });
+
+    await page.goto('/auth/callback?code=auth-code&state=auth-state');
+    await expect(page).toHaveURL(/\/pricing\/?$/);
+
+    expect(callbackBodies).toEqual([{ code: 'auth-code', state: 'auth-state' }]);
+    expect(callbackHeaders[0]?.['x-rtmx-bootstrap-token']).toBeUndefined();
+    expect(callbackHeaders[0]?.['content-type']).toMatch(/application\/json/);
+
+    const stored = await page.evaluate(() => sessionStorage.getItem('rtmx.session'));
+    expect(stored).toContain('site-102-token');
+
+    await expect
+      .poll(() => meHeaders.length, { timeout: 10_000 })
+      .toBeGreaterThan(0);
+    expect(meHeaders[0]?.authorization).toBe('Bearer site-102-token');
+    expect(meHeaders[0]?.['x-rtmx-bootstrap-token']).toBeUndefined();
+    await expect(page.getByTestId('session-identity')).toHaveText('Buyer Example');
+  });
+});
+
 test.describe('checkout sign-in gate', () => {
-  test('anonymous visitors browse /checkout; CTA sends them to login (AC3)', async ({
+  test('anonymous visitors browse /checkout; CTA sends them to login (SITE-102 AC3)', async ({
     page,
   }) => {
     await mockProviders(page, ['github']);
@@ -100,7 +184,9 @@ test.describe('checkout sign-in gate', () => {
     await expect(page.getByRole('button', { name: /Continue with GitHub/i })).toBeVisible();
   });
 
-  test('keeps private-beta key path when OAuth is unconfigured', async ({ page }) => {
+  test('keeps private-beta key path when OAuth is unconfigured (SITE-102 AC3)', async ({
+    page,
+  }) => {
     await page.route('**/auth/providers**', async (route) => {
       await route.fulfill({
         status: 200,
@@ -115,5 +201,55 @@ test.describe('checkout sign-in gate', () => {
     await page.goto('/checkout');
     await expect(page.locator('#checkout-submit')).toBeVisible();
     await expect(page.locator('#api-key')).toBeVisible();
+  });
+});
+
+test.describe('SITE-102 covering evidence', () => {
+  test('OAuth login stores a session without bootstrap (SITE-102)', async ({ page }) => {
+    await mockProviders(page, ['github', 'google']);
+    await page.goto('/login');
+    await expect(page.getByRole('button', { name: /Continue with GitHub/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Continue with Google/i })).toBeVisible();
+
+    await page.addInitScript(() => {
+      sessionStorage.setItem('rtmx.oauth.provider', 'github');
+      sessionStorage.setItem('rtmx.oauth.next', '/pricing');
+    });
+    await page.route('**/auth/callback/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          session_token: 'site-102-cover',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          user_id: 'u1',
+          next: '/pricing',
+        }),
+      });
+    });
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          tier: 'free',
+        }),
+      });
+    });
+    await page.goto('/auth/callback?code=cover-code&state=cover-state');
+    await expect(page).toHaveURL(/\/pricing\/?$/);
+    expect(await page.evaluate(() => sessionStorage.getItem('rtmx.session'))).toContain(
+      'site-102-cover',
+    );
+
+    await page.evaluate(() => sessionStorage.removeItem('rtmx.session'));
+    await page.goto('/checkout');
+    await expect(page.getByTestId('checkout-hub')).toBeVisible();
+    await page.getByTestId('checkout-cta').click();
+    await page.waitForURL(/\/login\?next=/);
   });
 });

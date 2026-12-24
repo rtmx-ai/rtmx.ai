@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import json
+import os
 import subprocess
 
 import pytest
@@ -42,6 +43,64 @@ def test_astro_build() -> None:
     assert index.is_file(), "astro build must emit dist/index.html"
     html = index.read_text()
     assert "starlight" in html.lower() or "RTMX" in html
+
+
+@pytest.mark.req("REQ-SITE-102")
+@pytest.mark.technique_nominal
+def test_oauth_login() -> None:
+    """OAuth login stores a session; anonymous body-email bootstrap stays off."""
+    login = (ROOT / "src" / "pages" / "login.astro").read_text()
+    callback = (ROOT / "src" / "pages" / "auth" / "callback.astro").read_text()
+    checkout = (ROOT / "src" / "pages" / "checkout.astro").read_text()
+    oauth_spec = (ROOT / "tests" / "e2e" / "oauth.spec.ts").read_text()
+
+    assert "Continue with GitHub" in login
+    assert "Continue with Google" in login
+    assert "session_token" in callback
+    assert "rtmx.session" in callback
+    assert "JSON.stringify({ code, state })" in callback
+    assert "X-RTMX-Bootstrap-Token" not in callback
+    assert "email" not in callback.split("JSON.stringify({ code, state })")[1][:80]
+    assert "requireSignIn" in checkout
+    assert "/login?next=" in checkout
+    assert "OAuth login stores a session without bootstrap (SITE-102)" in oauth_spec
+
+    host = os.environ.get("PUBLIC_RTMX_SYNC_HTTP_URL", "https://sync.rtmx.ai").rstrip("/")
+    providers = json.loads(
+        subprocess.check_output(["curl", "-fsS", f"{host}/auth/providers"], text=True)
+    )
+    assert "github" in providers["providers"]
+    assert "google" in providers["providers"]
+
+    for payload in (
+        {"email": "anon@example.com", "display_name": "Anon"},
+        {"code": "x", "email": "anon@example.com", "display_name": "Anon"},
+    ):
+        result = subprocess.run(
+            [
+                "curl",
+                "-sS",
+                "-w",
+                "\n%{http_code}",
+                "-X",
+                "POST",
+                f"{host}/auth/callback/github",
+                "-H",
+                "Content-Type: application/json",
+                "-d",
+                json.dumps(payload),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert result.returncode == 0, result.stderr
+        body, _, status = result.stdout.rpartition("\n")
+        assert status != "200", body
+        parsed = json.loads(body)
+        assert "session_token" not in parsed
+        assert parsed.get("detail")
 
 
 @pytest.mark.req("REQ-SITE-109")
