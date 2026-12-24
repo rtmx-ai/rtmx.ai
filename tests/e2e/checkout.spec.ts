@@ -7,6 +7,61 @@ import { test, expect } from '@playwright/test';
  */
 
 test.describe('pricing hosted vs self-managed CTAs', () => {
+  test('hosted Team CTA', async ({ page }) => {
+    await page.goto('/pricing');
+    const teamCard = page.locator('.pricing-card', { hasText: 'Team' }).first();
+    const hosted = teamCard.getByRole('link', { name: /14-day free trial/i });
+    await expect(hosted).toHaveAttribute('href', '/checkout');
+    await expect(hosted).not.toHaveAttribute('href', /license/);
+    await expect(hosted).not.toHaveAttribute('href', /waitlist/);
+  });
+
+  test('self-managed license CTA', async ({ page }) => {
+    await page.goto('/pricing');
+    const teamCard = page.locator('.pricing-card', { hasText: 'Team' }).first();
+    const license = teamCard.getByRole('link', { name: 'Self-managed license' });
+    await expect(license).toHaveAttribute('href', '/checkout?tab=self-hosted');
+    await license.click();
+    await expect(page).toHaveURL(/\/checkout\?tab=self-hosted/);
+    await expect(page.getByTestId('checkout-panel-self-hosted')).toBeVisible();
+
+    await page.goto('/license');
+    await expect(page).toHaveURL(/\/checkout\?tab=self-hosted/);
+    await expect(page.getByTestId('checkout-panel-self-hosted')).toBeVisible();
+  });
+
+  test('anonymous hosted Checkout redirects to sign-in', async ({ page }) => {
+    await page.route('**/auth/providers**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ providers: ['github'] }),
+      });
+    });
+    await page.route('**/auth/login/github**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          authorization_url: 'https://github.com/login/oauth/authorize?client_id=test&state=x',
+          state: 'x',
+          provider: 'github',
+          next: '/checkout',
+        }),
+      });
+    });
+    await page.goto('/pricing');
+    const teamCard = page.locator('.pricing-card', { hasText: 'Team' }).first();
+    await teamCard.getByRole('link', { name: /14-day free trial/i }).click();
+    await expect(page).toHaveURL(/\/checkout/);
+    await expect(page.getByTestId('checkout-hub')).toBeVisible();
+    await expect(page.getByTestId('checkout-tabs')).toBeVisible();
+    await page.getByTestId('checkout-cta').click();
+    await page.waitForURL(/\/login\?next=/);
+    const next = new URL(page.url()).searchParams.get('next');
+    expect(next).toMatch(/\/checkout/);
+  });
+
   test('Team hosted starts Checkout, self-managed reaches Self-hosted tab', async ({ page }) => {
     await page.goto('/pricing');
 
@@ -34,6 +89,24 @@ test.describe('pricing hosted vs self-managed CTAs', () => {
       '/contact?intent=on-prem',
     );
     await expect(airGapped.locator('.cta-button')).not.toHaveAttribute('href', /mailto:/);
+    await expect(airGapped.locator('.cta-button')).not.toHaveAttribute('href', /checkout/);
+  });
+
+  test('Enterprise and On-Prem stay on the contact form', async ({ page }) => {
+    await page.goto('/pricing');
+    const enterprise = page.locator('.pricing-card', { hasText: 'Enterprise' }).first();
+    await expect(enterprise.locator('.cta-button')).toHaveAttribute(
+      'href',
+      '/contact?intent=enterprise',
+    );
+    await expect(enterprise.getByRole('link', { name: /Talk to sales/i })).not.toHaveAttribute(
+      'href',
+      /mailto:/,
+    );
+    const airGapped = page.locator('.pricing-card', { hasText: 'Air-gapped' }).first();
+    await airGapped.getByRole('link', { name: /Talk to sales/i }).click();
+    await expect(page).toHaveURL(/\/contact\?intent=on-prem/);
+    await expect(page.locator('form')).toBeVisible();
   });
 });
 

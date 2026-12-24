@@ -271,6 +271,50 @@ def test_pricing_entitlement_cta() -> None:
     assert 'href="#waitlist"' not in live
 
 
+@pytest.mark.req("REQ-SITE-106")
+@pytest.mark.technique_nominal
+def test_pricing_hosted_vs_license() -> None:
+    """Hosted Team CTA starts Checkout and does not go to license or waitlist."""
+    pricing = (ROOT / "src" / "pages" / "pricing.astro").read_text()
+    assert "ctaHref: '/checkout'" in pricing
+    assert "Start 14-day free trial" in pricing
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/pricing/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'href="/checkout"' in live
+    assert "Start 14-day free trial" in live
+    assert 'href="/license"' not in live
+    assert "Join Waitlist" not in live
+    assert "Self-managed license" in live
+    assert 'href="/checkout?tab=self-hosted"' in live
+
+    license_page = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/license"],
+        text=True,
+        timeout=30,
+    )
+    assert "checkout?tab=self-hosted" in license_page
+
+    checkout = (ROOT / "src" / "pages" / "checkout.astro").read_text()
+    assert "/login?next=" in checkout
+    live_checkout = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/checkout/"],
+        text=True,
+        timeout=30,
+    )
+    assert "sign in" in live_checkout.lower()
+    assert "/login?next=" in live_checkout
+
+    assert "ctaHref: '/contact?intent=enterprise'" in pricing
+    assert "ctaHref: '/contact?intent=on-prem'" in pricing
+    assert 'href="/contact?intent=enterprise"' in live
+    assert 'href="/contact?intent=on-prem"' in live
+    assert "mailto:sales@" not in live
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():
