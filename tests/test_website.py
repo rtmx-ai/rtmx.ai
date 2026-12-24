@@ -543,6 +543,39 @@ def test_pricing_claims_align_with_terms() -> None:
     assert "SITE-121 AC6 draft security and enterprise pages stay unpublished" in spec
 
 
+@pytest.mark.req("REQ-SITE-112")
+@pytest.mark.technique_nominal
+def test_self_serve_managed_checkout() -> None:
+    """Self-serve managed Checkout signs in, pins the host, and keeps license URL editable."""
+    checkout = (ROOT / "src" / "pages" / "checkout.astro").read_text()
+    billing = (ROOT / "src" / "pages" / "billing" / "manage.astro").read_text()
+    assert 'id="server-url"' in checkout
+    assert 'type="hidden" id="server-url"' in checkout
+    assert 'data-testid="hosted-oauth-help"' in checkout
+    assert "You do not need to paste an admin key" in checkout
+    assert "applyAnonymousHostedChrome" in checkout
+    assert 'id="license-server-url"' in checkout
+    assert 'type="url"' in checkout
+    assert 'type="hidden" id="server-url"' in billing
+    assert "Mint admin API key" in checkout
+
+    live_checkout = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/checkout/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'id="server-url"' in live_checkout
+    assert 'id="license-server-url"' in live_checkout
+
+    spec = (ROOT / "tests" / "e2e" / "checkout.spec.ts").read_text()
+    assert "self-serve managed checkout funnel" in spec
+    assert "SITE-112 AC1 anonymous visitors browse checkout and sign in on CTA" in spec
+    assert "SITE-112 AC2 signed-in buyer can create or select an organization" in spec
+    assert "SITE-112 AC3 buyer can mint an admin key or start Checkout with the session" in spec
+    assert "SITE-112 AC4 hosted checkout and billing manage pin the sync host" in spec
+    assert "SITE-112 AC6 self-managed license path keeps an editable server URL" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():

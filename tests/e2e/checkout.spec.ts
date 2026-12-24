@@ -114,6 +114,13 @@ test.describe('pricing hosted vs self-managed CTAs', () => {
 test.describe('hosted checkout page', () => {
   test.beforeEach(async ({ page }) => {
     // Default: OAuth unconfigured so private-beta key-paste e2e still works.
+    await page.route('**/auth/providers**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ providers: [] }),
+      });
+    });
     await page.route('**/auth/login/**', async (route) => {
       await route.fulfill({ status: 503, body: 'OAuth provider not configured' });
     });
@@ -199,6 +206,11 @@ test.describe('hosted checkout page', () => {
     await page.getByTestId('org-create-name').fill('Acme Lab');
     await page.getByTestId('org-create').click();
     await expect.poll(() => postedVisibility).toBe('private');
+    // Create stays in flight after POST /orgs; the name field is cleared only
+    // after the follow-up GET. Filling before that settle races the reset.
+    await expect(page.locator('#checkout-message')).toContainText(/Created organization Acme Lab/i);
+    await expect(page.getByTestId('org-create-name')).toHaveValue('');
+    await expect(page.getByTestId('org-create')).toBeEnabled();
 
     await page.getByTestId('org-visibility-public').check();
     await page.getByTestId('org-create-name').fill('OSS Lab');
@@ -660,6 +672,13 @@ test.describe('SITE-107 checkout success and cancel', () => {
 
   test('SITE-107 AC4 Checkout Session uses billing success and cancel routes', async ({ page }) => {
     let sessionBody: { success_url?: string; cancel_url?: string } | null = null;
+    await page.route('**/auth/providers**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ providers: [] }),
+      });
+    });
     await page.route('**/billing/checkout', async (route) => {
       sessionBody = route.request().postDataJSON();
       await route.fulfill({
@@ -1251,5 +1270,285 @@ test.describe('customer billing portal', () => {
     await page.getByTestId('open-stripe-portal').click();
     await page.waitForURL(/billing\.stripe\.com\/p\/session\/bps_cover_site108/);
     expect(portalCalls).toBe(1);
+  });
+});
+
+test.describe('SITE-112 self-serve managed checkout', () => {
+  test('SITE-112 AC1 anonymous visitors browse checkout and sign in on CTA', async ({
+    page,
+  }) => {
+    await page.route('**/auth/providers**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ providers: ['github', 'google'] }),
+      });
+    });
+    await page.route('**/auth/login/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          authorization_url: 'https://github.com/login/oauth/authorize?state=x',
+          state: 'x',
+          provider: 'github',
+          next: '/checkout',
+        }),
+      });
+    });
+
+    await page.goto('/checkout');
+    await expect(page.getByTestId('checkout-hub')).toBeVisible();
+    await expect(page.getByTestId('checkout-tabs')).toBeVisible();
+    await expect(page.getByTestId('hosted-oauth-help')).toBeVisible();
+    await expect(page.locator('#api-key-field')).toBeHidden();
+    await expect(page.locator('#org-manual-field')).toBeHidden();
+    await expect(page.getByTestId('hosted-oauth-help')).toContainText(/Sign in/i);
+    await expect(page.getByTestId('hosted-oauth-help')).not.toContainText(/paste an ops-issued/i);
+    await page.getByTestId('checkout-tab-individual').click();
+    await expect(page).toHaveURL(/tab=individual/);
+    await page.getByTestId('checkout-cta').click();
+    await page.waitForURL(/\/login\?next=/);
+    expect(new URL(page.url()).searchParams.get('next')).toBe('/checkout?tab=individual');
+
+    await page.goto('/checkout?tab=team');
+    await expect(page.getByTestId('hosted-oauth-help')).toBeVisible();
+    await page.getByTestId('checkout-cta').click();
+    await page.waitForURL(/\/login\?next=/);
+    expect(new URL(page.url()).searchParams.get('next')).toBe('/checkout?tab=team');
+  });
+
+  test('SITE-112 AC1 OAuth unconfigured keeps the private-beta key path', async ({
+    page,
+  }) => {
+    await page.route('**/auth/providers**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ providers: [] }),
+      });
+    });
+    await page.goto('/checkout');
+    await expect(page.locator('#api-key')).toBeVisible();
+    await expect(page.locator('#org-ref')).toBeVisible();
+    await expect(page.getByTestId('hosted-oauth-help')).toBeHidden();
+  });
+
+  test('SITE-112 AC2 signed-in buyer can create or select an organization', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({ token: 'session-test', email: 'buyer@example.com' }),
+      );
+    });
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          tier: 'free',
+        }),
+      });
+    });
+    const orgs: Array<{ id: string; name: string; slug: string }> = [
+      { id: 'o1', name: 'Acme', slug: 'acme' },
+    ];
+    await page.route('**/orgs', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ organizations: orgs }),
+        });
+        return;
+      }
+      if (route.request().method() === 'POST') {
+        expect(route.request().headers()['authorization']).toBe('Bearer session-test');
+        const created = { id: 'o2', name: 'Globex', slug: 'globex' };
+        orgs.push(created);
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(created),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto('/checkout');
+    await expect(page.locator('#org-session-panel')).toBeVisible();
+    await expect(page.locator('#org-select')).toContainText('Acme');
+    await expect(page.locator('#api-key-field')).toBeHidden();
+    await page.locator('#org-select').selectOption('__create__');
+    await page.getByTestId('org-create-name').fill('Globex');
+    await page.getByTestId('org-create').click();
+    await expect(page.locator('#org-select')).toHaveValue('globex');
+  });
+
+  test('SITE-112 AC3 buyer can mint an admin key or start Checkout with the session', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({ token: 'session-test', email: 'buyer@example.com' }),
+      );
+    });
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          tier: 'free',
+        }),
+      });
+    });
+    await page.route('**/orgs', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            organizations: [{ id: 'o1', name: 'Acme', slug: 'acme' }],
+          }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+    let minted = false;
+    await page.route('**/keys', async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback();
+        return;
+      }
+      minted = true;
+      expect(route.request().headers()['authorization']).toBe('Bearer session-test');
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'k1',
+          name: 'checkout-acme',
+          scope: 'admin',
+          key: 'rtmx_ad_once-secret',
+          prefix: 'rtmx_ad_',
+        }),
+      });
+    });
+    let checkoutBearer = '';
+    await page.route('**/billing/checkout', async (route) => {
+      checkoutBearer = route.request().headers()['authorization'] || '';
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          url: '/billing/success?session_id=cs_test_site112',
+          session_id: 'cs_test_site112',
+        }),
+      });
+    });
+
+    await page.goto('/checkout');
+    await expect(page.locator('#key-mint')).toBeEnabled();
+    await page.locator('#key-mint').click();
+    await expect(page.locator('#key-once')).toContainText('rtmx_ad_once-secret');
+    await expect(page.locator('#key-once-help')).toBeVisible();
+    expect(minted).toBe(true);
+    await expect(page.locator('#api-key-field')).toBeHidden();
+
+    await page.getByTestId('checkout-cta').click();
+    await page.waitForURL('**/billing/success?session_id=cs_test_site112');
+    expect(checkoutBearer).toBe('Bearer session-test');
+  });
+
+  test('SITE-112 AC4 hosted checkout and billing manage pin the sync host', async ({
+    page,
+  }) => {
+    await page.goto('/checkout');
+    const checkoutServer = page.locator('#server-url');
+    await expect(checkoutServer).toHaveAttribute('type', 'hidden');
+    await expect(checkoutServer).toHaveValue(/sync\.rtmx\.ai/);
+    await expect(page.locator('input[type="url"]#server-url')).toHaveCount(0);
+    await expect(page.getByText('RTMX Sync server')).toHaveCount(0);
+
+    await page.goto('/billing/manage');
+    const billingServer = page.locator('#server-url');
+    await expect(billingServer).toHaveAttribute('type', 'hidden');
+    await expect(page.locator('input[type="url"]')).toHaveCount(0);
+    await expect(page.getByText('RTMX Sync server')).toHaveCount(0);
+  });
+
+  test('self-serve managed checkout funnel', async ({ page }) => {
+    await page.route('**/auth/providers**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ providers: ['github'] }),
+      });
+    });
+    await page.goto('/checkout');
+    await expect(page.getByTestId('checkout-tabs')).toBeVisible();
+    await expect(page.getByTestId('hosted-oauth-help')).toBeVisible();
+    await expect(page.locator('#api-key-field')).toBeHidden();
+    await expect(page.locator('#server-url')).toHaveAttribute('type', 'hidden');
+    await page.getByTestId('checkout-cta').click();
+    await page.waitForURL(/\/login\?next=/);
+    expect(new URL(page.url()).searchParams.get('next')).toMatch(/\/checkout/);
+
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({ token: 'session-test', email: 'buyer@example.com' }),
+      );
+    });
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          tier: 'free',
+        }),
+      });
+    });
+    await page.route('**/orgs', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          organizations: [{ id: 'o1', name: 'Acme', slug: 'acme' }],
+        }),
+      });
+    });
+    await page.goto('/checkout');
+    await expect(page.locator('#org-session-panel')).toBeVisible();
+    await expect(page.locator('#key-mint')).toBeVisible();
+    await expect(page.locator('#api-key-field')).toBeHidden();
+  });
+
+  test('SITE-112 AC6 self-managed license path keeps an editable server URL', async ({
+    page,
+  }) => {
+    await page.goto('/license');
+    await expect(page).toHaveURL(/\/checkout\?tab=self-hosted/);
+    const server = page.locator('#license-server-url');
+    await expect(server).toBeVisible();
+    await expect(server).toHaveAttribute('type', 'url');
+    await expect(server).toBeEditable();
+    await server.fill('https://sync.example.com');
+    await expect(server).toHaveValue('https://sync.example.com');
+    await expect(page.locator('#server-url')).toHaveAttribute('type', 'hidden');
   });
 });

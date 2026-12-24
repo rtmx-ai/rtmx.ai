@@ -1,6 +1,7 @@
 # REQ-SITE-112: Self-serve Managed Checkout Funnel
 
 ## Status: COMPLETE
+## Completed: 2026-12-24
 
 ## Metadata
 - **Category**: WEBSITE
@@ -33,13 +34,20 @@ buyable without sales/ops in the loop.
       when continuing a hosted purchase (CTA / Team or Individual submit).
       Login `next=` preserves `?tab=`. (OAuth 503 still keeps private-beta
       key path — SITE-102.)
+      Evidence: Playwright `SITE-112 AC1 anonymous visitors browse checkout and sign in on CTA`.
+      When OAuth providers are listed, hosted Team hides the ops-issued paste path.
 2. [x] After sign-in, buyer can create/select an org in-browser. (020b)
+      Evidence: Playwright `SITE-112 AC2 signed-in buyer can create or select an organization`.
 3. [x] Buyer can mint an admin API key (shown once) and/or start Checkout
       with the session. (020c + session Bearer)
+      Evidence: Playwright `SITE-112 AC3 buyer can mint an admin key or start Checkout with the session`.
 4. [x] Sync server is fixed (`PUBLIC_RTMX_SYNC_HTTP_URL`); no editable
       field on `/checkout` or `/billing/manage`.
+      Evidence: Playwright `SITE-112 AC4 hosted checkout and billing manage pin the sync host`.
 5. [x] Playwright covers browse-then-sign-in, fixed host, and key-mint chrome.
+      Evidence: Playwright covering title `self-serve managed checkout funnel`.
 6. [x] Self-managed `/license` retains an editable server URL.
+      Evidence: Playwright `SITE-112 AC6 self-managed license path keeps an editable server URL`.
 
 ## Out of Scope
 
@@ -49,7 +57,8 @@ buyable without sales/ops in the loop.
 
 ## Test Strategy
 
-- `tests/e2e/checkout.spec.ts` — fixed host, sign-in gate
+- `tests/e2e/checkout.spec.ts` (`self-serve managed checkout funnel`)
+- `tests/test_website.py::test_self_serve_managed_checkout`
 - Cross-project: `system/features/self-serve-managed-checkout/`
 
 ## Effort Estimate

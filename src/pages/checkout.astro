@@ -154,6 +154,12 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
             </p>
           </fieldset>
 
+          <p class="field-help" id="hosted-oauth-help" hidden data-testid="hosted-oauth-help">
+            <a href="/login?next=/checkout%3Ftab%3Dteam" id="hosted-sign-in-link">Sign in</a>
+            to create or select an organization and start Team Checkout.
+            Checkout uses your session. You do not need to paste an admin key.
+          </p>
+
           <label class="field" id="org-manual-field">
             <span class="field-label">Organization</span>
             <input
@@ -178,10 +184,8 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
               autocomplete="off"
             />
             <span class="field-help">
-              Prefer <a href="/login?next=/checkout%3Ftab%3Dteam" id="hosted-sign-in-link">sign in</a> when OAuth is
-              configured. Private beta: ops-issued
-              <code>rtmx_ad_</code> key until self-serve mint is available.
-              Never stored by rtmx.ai after you leave.
+              OAuth is unavailable. Private-beta fallback: paste an ops-issued
+              <code>rtmx_ad_</code> key. Never stored by rtmx.ai after you leave.
             </span>
           </label>
         </div>
@@ -818,6 +822,8 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
   const message = document.getElementById('checkout-message') as HTMLDivElement;
   const orgAdminLink = document.getElementById('org-admin-link') as HTMLParagraphElement;
   const orgAdminAnchor = document.getElementById('org-admin-anchor') as HTMLAnchorElement;
+  const hostedOauthHelp = document.getElementById('hosted-oauth-help') as HTMLParagraphElement;
+  let oauthConfigured: boolean | null = null;
   const licenseServer = document.getElementById('license-server-url') as HTMLInputElement;
   const licenseOrg = document.getElementById('license-org-ref') as HTMLInputElement;
   const licenseKey = document.getElementById('license-api-key') as HTMLInputElement;
@@ -903,14 +909,14 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
       personalOrgStatus.hidden = true;
       const session = readSession();
       if (session?.token) {
+        hostedOauthHelp.hidden = true;
         await enableSessionOrgUi(
           serverInput.value.trim().replace(/\/+$/, ''),
           session.token,
         );
       } else {
         orgSessionPanel.hidden = true;
-        orgManualField.hidden = false;
-        apiKeyField.hidden = false;
+        await applyAnonymousHostedChrome();
       }
     } else {
       personalOrgStatus.hidden = true;
@@ -1029,8 +1035,41 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
     window.dispatchEvent(new CustomEvent('rtmx:session-cleared'));
     messageElSoft(message);
     orgSessionPanel.hidden = true;
+    void applyAnonymousHostedChrome();
+  }
+
+  async function managedOauthConfigured(server: string): Promise<boolean> {
+    if (oauthConfigured !== null) return oauthConfigured;
+    try {
+      const resp = await fetch(`${server}/auth/providers`);
+      if (!resp.ok) {
+        oauthConfigured = false;
+        return false;
+      }
+      const body = (await resp.json()) as { providers?: string[] };
+      oauthConfigured = Array.isArray(body.providers) && body.providers.length > 0;
+      return oauthConfigured;
+    } catch {
+      oauthConfigured = false;
+      return false;
+    }
+  }
+
+  async function applyAnonymousHostedChrome() {
+    const server = serverInput.value.trim().replace(/\/+$/, '');
+    const oauth = await managedOauthConfigured(server);
+    if (oauth) {
+      hostedOauthHelp.hidden = false;
+      orgManualField.hidden = true;
+      apiKeyField.hidden = true;
+      orgInput.removeAttribute('required');
+      keyInput.removeAttribute('required');
+      return;
+    }
+    hostedOauthHelp.hidden = true;
     orgManualField.hidden = false;
     apiKeyField.hidden = false;
+    orgInput.setAttribute('required', '');
   }
 
   function messageElSoft(text: string) {
@@ -1062,6 +1101,7 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
   }
 
   async function enableSessionOrgUi(server: string, token: string) {
+    hostedOauthHelp.hidden = true;
     orgSessionPanel.hidden = false;
     orgManualField.hidden = true;
     apiKeyField.hidden = true;
