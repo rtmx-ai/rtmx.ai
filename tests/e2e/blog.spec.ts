@@ -161,4 +161,70 @@ test.describe('Show HN blog post (SITE-026)', () => {
     expect(body.toLowerCase()).not.toContain('rtmx-sync');
     expect(body).not.toMatch(/\$\d+\s*\/\s*(user|seat|month)/i);
   });
+
+  test('Show HN post is accessible at the docs slug (SITE-026 AC1)', async ({ page }) => {
+    await page.goto('/docs/blog/show-hn-rtmx');
+    await expect(page).toHaveURL(/\/docs\/blog\/show-hn-rtmx\/?$/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Show HN/);
+    await page.goto('/blog/show-hn-rtmx');
+    await expect(page).toHaveURL(/\/docs\/blog\/show-hn-rtmx\/?$/);
+  });
+
+  test('Show HN post has title date and description (SITE-026 AC2)', async ({ page }) => {
+    const source = fs.readFileSync(
+      path.join(process.cwd(), 'src/content/docs/docs/blog/show-hn-rtmx.md'),
+      'utf8',
+    );
+    expect(source).toMatch(/^title:\s*".+"/m);
+    expect(source).toMatch(/^description:\s*".+"/m);
+    expect(source).toMatch(/^date:\s*\d{4}-\d{2}-\d{2}/m);
+    await page.goto('/docs/blog/show-hn-rtmx');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Show HN/);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      'content',
+      /CSV in git/,
+    );
+  });
+
+  test('Show HN post includes Mermaid diagrams (SITE-026 AC3)', async ({ page }) => {
+    await page.goto('/docs/blog/show-hn-rtmx');
+    const html = await page.locator('main').innerHTML();
+    expect(html).toMatch(/mermaid|flowchart|stateDiagram/i);
+    await expect(page.locator('main svg').first()).toBeVisible();
+  });
+
+  test('Show HN post links to the GitHub repo (SITE-026 AC4)', async ({ page }) => {
+    await page.goto('/docs/blog/show-hn-rtmx');
+    await expect(
+      page.locator('main a[href="https://github.com/rtmx-ai/rtmx"]').first(),
+    ).toBeVisible();
+  });
+
+  test('Show HN post omits rtmx-sync and seat prices (SITE-026 AC5)', async ({ page }) => {
+    await page.goto('/docs/blog/show-hn-rtmx');
+    const body = await page.locator('main').innerText();
+    expect(body.toLowerCase()).not.toContain('rtmx-sync');
+    expect(body).not.toMatch(/\$\d+\s*\/\s*(user|seat|month)/i);
+    await expect(page.locator('main')).toContainText(/Apache 2\.0/);
+  });
+
+  test('test_show_hn_blog_post', async ({ page }) => {
+    await page.goto('/docs/blog/show-hn-rtmx');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Show HN/);
+    const source = fs.readFileSync(
+      path.join(process.cwd(), 'src/content/docs/docs/blog/show-hn-rtmx.md'),
+      'utf8',
+    );
+    expect(source).toMatch(/^title:/m);
+    expect(source).toMatch(/^date:/m);
+    expect(source).toMatch(/^description:/m);
+    const html = await page.locator('main').innerHTML();
+    expect(html).toMatch(/mermaid|flowchart|stateDiagram/i);
+    await expect(
+      page.locator('main a[href="https://github.com/rtmx-ai/rtmx"]').first(),
+    ).toBeVisible();
+    const body = await page.locator('main').innerText();
+    expect(body.toLowerCase()).not.toContain('rtmx-sync');
+    expect(body).not.toMatch(/\$\d+\s*\/\s*(user|seat|month)/i);
+  });
 });
