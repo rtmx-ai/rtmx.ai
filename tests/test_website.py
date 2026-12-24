@@ -125,6 +125,43 @@ def test_grid_alignment() -> None:
     assert missing == [], "grid containers missing not-content:\n" + "\n".join(missing)
 
 
+@pytest.mark.req("REQ-SITE-004")
+@pytest.mark.technique_nominal
+def test_gh_pages_deploy() -> None:
+    """Push to main builds and deploys the site to GitHub Pages (REQ-SITE-004)."""
+    assert DEPLOY_WORKFLOW.exists(), "deploy.yml required"
+    content = DEPLOY_WORKFLOW.read_text()
+    assert "push:" in content
+    assert "branches: [main]" in content
+    assert "npm run build" in content
+    assert "actions/upload-pages-artifact@" in content
+    assert "path: dist" in content
+    assert "actions/deploy-pages@" in content
+    assert "name: Deploy to GitHub Pages" in content
+
+    cname = (ROOT / "public" / "CNAME").read_text().strip()
+    assert cname == "rtmx.ai"
+
+    headers = subprocess.run(
+        ["curl", "-fsSI", "https://rtmx.ai/"],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert headers.returncode == 0, headers.stderr
+    lowered = headers.stdout.lower()
+    assert " 200" in lowered.splitlines()[0]
+    assert "x-github-request-id:" in lowered
+
+    body = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/"],
+        text=True,
+        timeout=30,
+    )
+    assert "RTMX" in body
+
+
 @pytest.mark.req("REQ-SITE-109")
 @pytest.mark.technique_nominal
 def test_production_sync_url_in_deploy_workflow() -> None:
