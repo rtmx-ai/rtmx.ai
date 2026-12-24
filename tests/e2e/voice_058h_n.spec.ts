@@ -234,6 +234,123 @@ test('Keep Sync primary after home hero (SITE-172)', async ({ page }) => {
   }
 });
 
+async function seedBillingSession(page: import('@playwright/test').Page) {
+  await page.route(/\/orgs$/, async (route) => {
+    if (route.request().url().includes('/auth/github')) {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        organizations: [
+          { id: 'org-1', name: 'Acme', slug: 'acme', role: 'owner', visibility: 'private' },
+        ],
+      }),
+    });
+  });
+  await page.route('**/billing/summary**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        schema_version: 'billing-summary-v1',
+        org_id: 'org-1',
+        org_slug: 'acme',
+        entitlement_source: 'hosted_subscription',
+        status: 'active',
+        team_active: true,
+        tier: 'team',
+        offering: 'managed_sync',
+        quantity: 3,
+        stripe_status: 'active',
+        subscription_id: 'sub_test',
+        current_period_end: '2026-12-01T00:00:00+00:00',
+        cancel_at_period_end: false,
+        invoices: [],
+      }),
+    });
+  });
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      'rtmx.session',
+      JSON.stringify({
+        token: 'test-session',
+        email: 'owner@example.com',
+        display_name: 'Owner',
+      }),
+    );
+  });
+}
+
+test('Pricing glossary triad is mirrored on checkout and billing (SITE-166)', async ({
+  page,
+}) => {
+  await page.goto('/pricing');
+  const pricingGlossary = page.getByTestId('deploy-glossary');
+  await expect(pricingGlossary).toContainText(/managed Sync/i);
+  await expect(pricingGlossary).toContainText(/self-managed/i);
+  await expect(pricingGlossary).toContainText(/air-gapped/i);
+  await expect(pricingGlossary).toContainText(/On-Prem and self-hosted are synonyms/i);
+
+  await page.goto('/checkout');
+  const checkoutGlossary = page.getByTestId('deploy-glossary');
+  await expect(checkoutGlossary).toContainText(/managed Sync/i);
+  await expect(checkoutGlossary).toContainText(/self-managed/i);
+  await expect(checkoutGlossary).toContainText(/air-gapped/i);
+
+  await page.goto('/billing/manage');
+  const billingGlossary = page.getByTestId('deploy-glossary');
+  await expect(billingGlossary).toContainText(/managed Sync/i);
+  await expect(billingGlossary).toContainText(/self-managed/i);
+  await expect(billingGlossary).toContainText(/air-gapped/i);
+});
+
+test('Billing manage CTA says Self-managed license (SITE-166)', async ({
+  page,
+}) => {
+  await seedBillingSession(page);
+  await page.goto('/billing/manage');
+  const cta = page.getByTestId('self-host-cta');
+  await expect(cta).toBeVisible();
+  await expect(cta).toHaveText(/Self-managed license/i);
+  await expect(page.locator('body')).not.toContainText(/Deploy locally \/ self-hosted/i);
+});
+
+test('Enterprise and docs tables use managed, self-managed, and air-gapped (SITE-166)', async ({
+  page,
+}) => {
+  await page.goto('/enterprise');
+  const enterprise = page.locator('main');
+  await expect(enterprise).toContainText('Managed Sync');
+  await expect(enterprise).toContainText('Self-managed');
+  await expect(enterprise).toContainText('Air-gapped');
+
+  await page.goto('/docs/guides/for-enterprise');
+  const docs = page.locator('main');
+  await expect(docs).toContainText('Managed Sync');
+  await expect(docs).toContainText('Self-managed');
+  await expect(docs).toContainText('Air-gapped');
+});
+
+test('Standardize deploy-mode vocabulary (SITE-166)', async ({ page }) => {
+  await page.goto('/pricing');
+  const glossary = page.getByTestId('deploy-glossary');
+  await expect(glossary).toContainText(/managed Sync/i);
+  await expect(glossary).toContainText(/self-managed/i);
+  await expect(glossary).toContainText(/air-gapped/i);
+
+  await page.goto('/checkout');
+  await expect(page.getByTestId('deploy-glossary')).toContainText(/self-managed/i);
+  await expect(page.getByRole('tab', { name: 'Self-managed' })).toBeVisible();
+
+  await page.goto('/enterprise');
+  await expect(page.locator('main')).toContainText('Managed Sync');
+  await expect(page.locator('main')).toContainText('Self-managed');
+  await expect(page.locator('main')).toContainText('Air-gapped');
+});
+
 test('Clarify Pricing FAQ Sync vs CLI (SITE-168)', async ({ page }) => {
   await page.goto('/pricing');
   const faq = page.getByTestId('pricing-sync-cli-faq');
