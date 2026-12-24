@@ -1,0 +1,10 @@
+name = "rtmx-security-headers"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+
+# Apex is not covered by unknown-host route *.rtmx.ai/*.
+# GitHub Pages ignores public/_headers; this Worker serves those headers.
+routes = [
+	{ pattern = "rtmx.ai/*", zone_name = "rtmx.ai" },
+	{ pattern = "www.rtmx.ai/*", zone_name = "rtmx.ai" },
+]

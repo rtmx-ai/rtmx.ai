@@ -8,7 +8,7 @@
     "build": "astro build",
     "test": "npm run test:ci",
     "test:ci": "bash ./scripts/ci-local.sh",
-    "test:worker": "node --experimental-strip-types --test infra/workers/form-proxy/src/index.test.ts",
+    "test:worker": "node --experimental-strip-types --test infra/workers/form-proxy/src/index.test.ts infra/workers/security-headers/src/index.test.ts",
     "preview": "astro preview",
     "astro": "astro",
     "test:e2e": "playwright test",

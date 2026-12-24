@@ -177,6 +177,64 @@ def test_landing_page() -> None:
     assert "comparison-table" in live
 
 
+def _parse_headers_file(text: str) -> dict[str, str]:
+    headers: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line == "/*" or line.startswith("#"):
+            continue
+        if ":" not in line:
+            continue
+        name, value = line.split(":", 1)
+        headers[name.strip()] = value.strip()
+    return headers
+
+
+@pytest.mark.req("REQ-SITE-010")
+@pytest.mark.technique_nominal
+def test_security_headers() -> None:
+    """_headers declares CSP and frame options; live responses serve them."""
+    headers_path = ROOT / "public" / "_headers"
+    assert headers_path.is_file(), "public/_headers required"
+    policy = _parse_headers_file(headers_path.read_text())
+    assert policy.get("X-Frame-Options") == "DENY"
+    csp = policy.get("Content-Security-Policy", "")
+    assert "default-src 'self'" in csp
+    assert "frame-ancestors 'none'" in csp
+    assert "https://static.cloudflareinsights.com" in csp
+    assert "https://sync.rtmx.ai" in csp
+    assert "wss://sync.rtmx.ai" in csp
+    assert policy.get("X-Content-Type-Options") == "nosniff"
+    assert policy.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+
+    worker = (
+        ROOT / "infra" / "workers" / "security-headers" / "src" / "index.ts"
+    ).read_text()
+    assert "X-Frame-Options" in worker
+    assert "Content-Security-Policy" in worker
+    assert "applySecurityHeaders" in worker
+
+    live = subprocess.run(
+        ["curl", "-fsSI", "https://rtmx.ai/"],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert live.returncode == 0, live.stderr
+    live_headers = {
+        line.split(":", 1)[0].strip().lower(): line.split(":", 1)[1].strip()
+        for line in live.stdout.splitlines()
+        if ":" in line
+    }
+    assert live_headers.get("x-frame-options", "").upper() == "DENY"
+    live_csp = live_headers.get("content-security-policy", "")
+    assert "default-src 'self'" in live_csp
+    assert "https://static.cloudflareinsights.com" in live_csp
+    assert "https://sync.rtmx.ai" in live_csp
+    assert "wss://sync.rtmx.ai" in live_csp
+
+
 @pytest.mark.req("REQ-SITE-004")
 @pytest.mark.technique_nominal
 def test_gh_pages_deploy() -> None:
