@@ -125,6 +125,28 @@ def test_grid_alignment() -> None:
     assert missing == [], "grid containers missing not-content:\n" + "\n".join(missing)
 
 
+@pytest.mark.req("REQ-SITE-003")
+@pytest.mark.technique_nominal
+def test_landing_page() -> None:
+    """Marketing landing page ships hero, feature grid, and comparison table."""
+    index = (ROOT / "src" / "pages" / "index.astro").read_text()
+    hero = (ROOT / "src" / "components" / "Hero.astro").read_text()
+    assert "Hero" in index
+    assert 'class="hero-title"' in hero
+    assert "The Intent Layer for Agentic Engineering" in hero
+    assert 'data-testid="home-feature-grid"' in hero
+    assert 'class="comparison-table"' in hero
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/"],
+        text=True,
+        timeout=30,
+    )
+    assert "The Intent Layer for Agentic Engineering" in live
+    assert "home-feature-grid" in live
+    assert "comparison-table" in live
+
+
 @pytest.mark.req("REQ-SITE-004")
 @pytest.mark.technique_nominal
 def test_gh_pages_deploy() -> None:
