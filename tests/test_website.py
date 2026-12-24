@@ -479,6 +479,70 @@ def test_private_beta_team_checkout() -> None:
     assert "SITE-110 AC6 no Enterprise self-serve Stripe Price" in spec
 
 
+@pytest.mark.req("REQ-SITE-121")
+@pytest.mark.technique_nominal
+def test_pricing_claims_align_with_terms() -> None:
+    """Pricing marketing stays aligned with Terms: no default E2E or self-serve SLA."""
+    pricing = (ROOT / "src" / "pages" / "pricing.astro").read_text()
+    assert "'End-to-end encryption'" not in pricing
+    assert '"End-to-end encryption"' not in pricing
+    assert "TLS in transit; org-isolated rooms" in pricing
+    assert "server only sees ciphertext" not in pricing.lower()
+    assert "99.9% SLA guarantee" not in pricing
+    assert "Custom availability terms via MSA" in pricing
+    assert "ctaHref: '/contact?intent=enterprise'" in pricing
+    assert "Optional client-side end-to-end encryption" in pricing
+    assert "it is not the managed default" in pricing
+
+    pages = ROOT / "src" / "pages"
+    assert not (pages / "_security.astro").exists()
+    assert not (pages / "_enterprise.astro").exists()
+    security = (pages / "security.astro").read_text()
+    enterprise = (pages / "enterprise.astro").read_text()
+    assert "server only sees ciphertext" not in security.lower()
+    assert "99.9% SLA guarantee" not in security
+    assert "Not the managed default" in security
+    assert "99.9% SLA guarantee" not in enterprise
+    assert "End-to-end encryption (AES-256-GCM)" not in enterprise
+    assert "Custom availability terms via MSA" in enterprise
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/pricing/"],
+        text=True,
+        timeout=30,
+    )
+    assert "TLS in transit" in live
+    assert "Custom availability terms via MSA" in live
+    assert "Optional client-side end-to-end encryption" in live
+    assert "not the managed default" in live
+    assert "server only sees ciphertext" not in live.lower()
+    assert "99.9% SLA guarantee" not in live
+    live_security_draft = subprocess.run(
+        ["curl", "-sS", "-o", "/dev/null", "-w", "%{http_code}", "https://rtmx.ai/_security"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    live_enterprise_draft = subprocess.run(
+        ["curl", "-sS", "-o", "/dev/null", "-w", "%{http_code}", "https://rtmx.ai/_enterprise"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert live_security_draft.stdout.strip() == "404"
+    assert live_enterprise_draft.stdout.strip() == "404"
+
+    spec = (ROOT / "tests" / "e2e" / "legal_claims.spec.ts").read_text()
+    assert "pricing claims align with Terms (SITE-121)" in spec
+    assert "SITE-121 AC1 Team features omit bare End-to-end encryption" in spec
+    assert "SITE-121 AC2 FAQ does not claim the server only sees ciphertext" in spec
+    assert "SITE-121 AC3 99.9% SLA is not a Team self-serve entitlement" in spec
+    assert "SITE-121 AC4 optional E2E is customer-controlled not the managed default" in spec
+    assert "SITE-121 AC6 draft security and enterprise pages stay unpublished" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():
