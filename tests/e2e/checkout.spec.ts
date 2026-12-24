@@ -56,6 +56,7 @@ test.describe('pricing hosted vs self-managed CTAs', () => {
     await expect(page).toHaveURL(/\/checkout/);
     await expect(page.getByTestId('checkout-hub')).toBeVisible();
     await expect(page.getByTestId('checkout-tabs')).toBeVisible();
+    await expect(page.getByTestId('checkout-cta')).toBeEnabled();
     await page.getByTestId('checkout-cta').click();
     await page.waitForURL(/\/login\?next=/);
     const next = new URL(page.url()).searchParams.get('next');

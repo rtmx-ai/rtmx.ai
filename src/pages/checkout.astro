@@ -336,7 +336,7 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
 
         <div class="checkout-actions">
           <div class="form-message" id="checkout-message" role="status" aria-live="polite"></div>
-          <button type="submit" class="submit-button" id="checkout-submit" data-testid="checkout-cta">
+          <button type="submit" class="submit-button" id="checkout-submit" data-testid="checkout-cta" disabled>
             <span class="button-text" id="checkout-cta-label">Continue to Stripe Checkout</span>
           </button>
         </div>
@@ -1416,4 +1416,5 @@ const defaultServer = import.meta.env.PUBLIC_RTMX_SYNC_HTTP_URL || 'https://sync
     }
     await submitHostedStripe();
   });
+  submitBtn.disabled = false;
 </script>
