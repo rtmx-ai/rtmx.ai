@@ -154,6 +154,9 @@ test.describe('Landing page newsletter form', () => {
     await expect(form).toBeVisible();
     await expect(form.locator('input[type="email"]')).toBeVisible();
     await expect(form.locator('button[type="submit"]')).toBeVisible();
+    await expect(page.locator('.email-capture-privacy')).toContainText(
+      'No spam. Unsubscribe anytime.',
+    );
   });
 
   test('shows error styling for invalid email', async ({ page }) => {

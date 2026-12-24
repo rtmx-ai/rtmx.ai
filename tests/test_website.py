@@ -177,6 +177,28 @@ def test_landing_page() -> None:
     assert "comparison-table" in live
 
 
+@pytest.mark.req("REQ-SITE-013")
+@pytest.mark.technique_nominal
+def test_email_capture() -> None:
+    """Landing page renders the newsletter form and privacy note."""
+    hero = (ROOT / "src" / "components" / "Hero.astro").read_text()
+    assert 'id="newsletter-form"' in hero
+    assert 'type="email"' in hero
+    assert "Stay in the Loop" in hero
+    assert "email-capture-privacy" in hero
+    assert "No spam. Unsubscribe anytime." in hero
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/"],
+        text=True,
+        timeout=30,
+    )
+    assert "newsletter-form" in live
+    assert "Stay in the Loop" in live
+    assert "email-capture-privacy" in live
+    assert "No spam. Unsubscribe anytime." in live
+
+
 @pytest.mark.req("REQ-SITE-011")
 @pytest.mark.technique_nominal
 def test_pricing_clarity() -> None:
