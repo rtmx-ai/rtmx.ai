@@ -177,6 +177,30 @@ def test_landing_page() -> None:
     assert "comparison-table" in live
 
 
+@pytest.mark.req("REQ-SITE-011")
+@pytest.mark.technique_nominal
+def test_pricing_clarity() -> None:
+    """Pricing draws a free CLI vs paid Sync boundary and has no stale dates."""
+    pricing = (ROOT / "src" / "pages" / "pricing.astro").read_text()
+    assert "CLI is free forever" in pricing
+    assert "Is the CLI really free?" in pricing
+    assert "Private hosted Sync requires a Team trial or subscription" in pricing
+    assert "Q2 2025" not in pricing
+    assert "Q1 2025" not in pricing
+    assert "when RTMX Sync launches" not in pricing
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/pricing/"],
+        text=True,
+        timeout=30,
+    )
+    assert "Is the CLI really free?" in live
+    assert "free forever" in live
+    assert "Team trial or subscription" in live
+    assert "Q2 2025" not in live
+    assert "Q1 2025" not in live
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():

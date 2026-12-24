@@ -111,6 +111,8 @@ test.describe('Pricing page waitlist form', () => {
 
     const message = page.locator('#form-message');
     await expect(message).toContainText('on the list');
+    await expect(message).toContainText(/Enterprise SSO/i);
+    await expect(message).not.toContainText(/when RTMX Sync launches/i);
     await expect(message).toHaveClass(/is-success/);
     await expect(page.locator('#waitlist-form')).not.toBeVisible();
   });
