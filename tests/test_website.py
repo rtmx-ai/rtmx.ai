@@ -223,6 +223,54 @@ def test_pricing_clarity() -> None:
     assert "Q1 2025" not in live
 
 
+@pytest.mark.req("REQ-SITE-105")
+@pytest.mark.technique_nominal
+def test_pricing_entitlement_cta() -> None:
+    """Monetization MVP switches the Team CTA off waitlist-only."""
+    pricing = (ROOT / "src" / "pages" / "pricing.astro").read_text()
+    assert "PUBLIC_RTMX_MONETIZATION_MVP" in pricing
+    assert "Join Waitlist" in pricing
+    assert "Start 14-day free trial" in pricing
+    assert "ctaHref: '/checkout'" in pricing
+    assert "Self-managed license" in pricing
+    assert "secondaryCtaHref: '/checkout?tab=self-hosted'" in pricing
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/pricing/"],
+        text=True,
+        timeout=30,
+    )
+    assert "Start 14-day free trial" in live
+    assert 'href="/checkout"' in live
+    assert "Self-managed license" in live
+    assert 'href="/checkout?tab=self-hosted"' in live
+    assert "Join Waitlist" not in live
+
+    license_page = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/license"],
+        text=True,
+        timeout=30,
+    )
+    assert "checkout?tab=self-hosted" in license_page or "Self-hosted" in license_page
+
+    assert "ctaHref: '/contact?intent=enterprise'" in pricing
+    assert "ctaHref: '/contact?intent=on-prem'" in pricing
+    assert 'href="/contact?intent=enterprise"' in live
+    assert 'href="/contact?intent=on-prem"' in live
+
+    assert 'class="oss-clarification"' in pricing
+    assert "Apache 2.0" in pricing
+    assert "oss-clarification" in live
+    assert "Apache 2.0" in live
+    assert "free forever" in live
+
+    assert 'id="waitlist-form"' in pricing
+    assert "Enterprise interest list" in pricing
+    assert "waitlist-form" in live
+    assert "Enterprise interest list" in live
+    assert 'href="#waitlist"' not in live
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():

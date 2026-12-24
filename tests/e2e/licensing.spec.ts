@@ -19,6 +19,14 @@ async function openSelfHosted(page: import('@playwright/test').Page, via = SELF_
 }
 
 test.describe('pricing entitlement CTA', () => {
+  test('MVP monetization flag switches Team CTA off waitlist-only', async ({ page }) => {
+    await page.goto('/pricing');
+    const teamCard = page.locator('.pricing-card', { hasText: 'Team' }).first();
+    await expect(teamCard.getByRole('link', { name: /14-day free trial/i })).toBeVisible();
+    await expect(teamCard.getByRole('link', { name: 'Join Waitlist' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Join Waitlist' })).toHaveCount(0);
+  });
+
   test('Team CTA leads to acquisition, not the waitlist', async ({ page }) => {
     await page.goto('/pricing');
 
@@ -41,16 +49,42 @@ test.describe('pricing entitlement CTA', () => {
 
   test('the free CLI claim stays on the page', async ({ page }) => {
     await page.goto('/pricing');
-    await expect(page.locator('.oss-clarification')).toContainText('Apache 2.0');
+    const oss = page.locator('.oss-clarification');
+    await expect(oss).toBeVisible();
+    await expect(oss).toContainText('Apache 2.0');
+    await expect(oss).toContainText('free forever');
+  });
+
+  test('waitlist remains for interest capture, not the Team buy path', async ({ page }) => {
+    await page.goto('/pricing');
+    await expect(page.locator('#waitlist-form')).toBeVisible();
+    await expect(page.locator('#waitlist')).toContainText(/Enterprise interest/i);
+    const teamCard = page.locator('.pricing-card', { hasText: 'Team' }).first();
+    await expect(teamCard.getByRole('link', { name: /14-day free trial/i })).toHaveAttribute(
+      'href',
+      '/checkout',
+    );
+    await expect(teamCard.getByRole('link', { name: 'Self-managed license' })).toHaveAttribute(
+      'href',
+      '/checkout?tab=self-hosted',
+    );
+    await expect(teamCard.locator('a[href="#waitlist"]')).toHaveCount(0);
   });
 
   test('negotiated tiers route to the sales contact form', async ({ page }) => {
     await page.goto('/pricing');
+    const enterprise = page.locator('.pricing-card', { hasText: 'Enterprise' }).first();
+    await expect(enterprise.locator('.cta-button')).toHaveAttribute(
+      'href',
+      '/contact?intent=enterprise',
+    );
+    await expect(enterprise.locator('.cta-button')).not.toHaveAttribute('href', /checkout/);
     const airGapped = page.locator('.pricing-card', { hasText: 'Air-gapped' }).first();
     await expect(airGapped.locator('.cta-button')).toHaveAttribute(
       'href',
       '/contact?intent=on-prem',
     );
+    await expect(airGapped.locator('.cta-button')).not.toHaveAttribute('href', /checkout/);
   });
 });
 
@@ -65,6 +99,16 @@ test.describe('license acquisition via Self-hosted hub (SITE-105 / SITE-126)', (
     await page.goto('/license');
     await expect(page).toHaveURL(/\/checkout\?tab=self-hosted/);
     await expect(page.getByTestId('checkout-panel-self-hosted')).toBeVisible();
+    await expect(page.getByTestId('checkout-cta')).toContainText(/license/i);
+  });
+
+  test('license acquisition page', async ({ page }) => {
+    await page.goto('/license');
+    await expect(page).toHaveURL(/\/checkout\?tab=self-hosted/);
+    await expect(page.getByTestId('checkout-panel-self-hosted')).toBeVisible();
+    await expect(page.locator('#license-server-url')).toBeVisible();
+    await expect(page.locator('#license-org-ref')).toBeVisible();
+    await expect(page.locator('#license-api-key')).toBeVisible();
     await expect(page.getByTestId('checkout-cta')).toContainText(/license/i);
   });
 
