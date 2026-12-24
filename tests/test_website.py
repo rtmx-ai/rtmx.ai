@@ -152,6 +152,22 @@ def test_demo_video() -> None:
     assert "<video" in hero
 
 
+@pytest.mark.req("REQ-SITE-014")
+@pytest.mark.technique_nominal
+def test_about_page() -> None:
+    """About page source includes company info and a founder bio (REQ-SITE-014)."""
+    about = ROOT / "src" / "pages" / "about.astro"
+    assert about.exists(), "src/pages/about.astro required"
+    body = about.read_text()
+    assert "<h2>Company</h2>" in body
+    assert "ioTACTICAL LLC" in body
+    assert "<h2>Founder</h2>" in body
+    assert "Ryan McLean" in body
+    assert "TAK.gov" in body
+    footer = (ROOT / "src" / "components" / "ProductFooter.astro").read_text()
+    assert 'href="/about"' in footer
+
+
 @pytest.mark.req("REQ-SITE-016")
 @pytest.mark.technique_nominal
 def test_blog_cadence() -> None:
