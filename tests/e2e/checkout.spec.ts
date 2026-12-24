@@ -720,6 +720,113 @@ test.describe('SITE-107 checkout success and cancel', () => {
   });
 });
 
+test.describe('SITE-110 private-beta Team Checkout', () => {
+  test('SITE-110 AC1 Team primary CTA is hosted Checkout', async ({ page }) => {
+    await page.goto('/pricing');
+    const teamCard = page.locator('.pricing-card', { hasText: 'Team' }).first();
+    await expect(teamCard.getByRole('link', { name: /14-day free trial/i })).toHaveAttribute(
+      'href',
+      '/checkout',
+    );
+    await expect(teamCard.getByRole('link', { name: 'Self-managed license' })).toHaveAttribute(
+      'href',
+      '/checkout?tab=self-hosted',
+    );
+    await expect(teamCard.getByRole('link', { name: 'Join Waitlist' })).toHaveCount(0);
+  });
+
+  test('SITE-110 AC2 Enterprise CTA does not start Checkout', async ({ page }) => {
+    await page.goto('/pricing');
+    const enterprise = page.locator('.pricing-card', { hasText: 'Enterprise' }).first();
+    await expect(enterprise.locator('.cta-button')).toHaveAttribute(
+      'href',
+      '/contact?intent=enterprise',
+    );
+    await expect(enterprise.locator('.cta-button')).not.toHaveAttribute('href', /checkout/);
+    await expect(enterprise.getByRole('link', { name: /Talk to sales/i })).toBeVisible();
+  });
+
+  test('SITE-110 AC3 On-Prem CTA stays sales contact', async ({ page }) => {
+    await page.goto('/pricing');
+    const airGapped = page.locator('.pricing-card', { hasText: 'Air-gapped' }).first();
+    await expect(airGapped.locator('.cta-button')).toHaveAttribute(
+      'href',
+      '/contact?intent=on-prem',
+    );
+    await expect(airGapped.locator('.cta-button')).not.toHaveAttribute('href', /checkout/);
+    await expect(airGapped.locator('.cta-button')).not.toHaveAttribute('href', /mailto:/);
+    await airGapped.getByRole('link', { name: /Talk to sales/i }).click();
+    await expect(page).toHaveURL(/\/contact\?intent=on-prem/);
+    await expect(page.locator('form')).toBeVisible();
+  });
+
+  test('SITE-110 AC4 pricing chrome says Team Sync is available', async ({ page }) => {
+    await page.goto('/pricing');
+    await expect(page.locator('.coming-soon-badge')).toHaveText('Team Sync Available');
+    await expect(page.locator('body')).not.toContainText(/Sync has not launched/i);
+    await expect(page.locator('body')).not.toContainText(/when RTMX Sync launches/i);
+    const teamCard = page.locator('.pricing-card', { hasText: 'Team' }).first();
+    await expect(teamCard.locator('a[href="#waitlist"]')).toHaveCount(0);
+    await expect(teamCard.getByRole('link', { name: /14-day free trial/i })).toHaveAttribute(
+      'href',
+      '/checkout',
+    );
+  });
+
+  test('SITE-110 AC5 waitlist is Enterprise interest copy', async ({ page }) => {
+    await page.goto('/pricing');
+    await expect(page.locator('#waitlist')).toContainText(/Enterprise interest/i);
+    await expect(page.locator('#waitlist-form')).toBeVisible();
+    await expect(page.locator('#waitlist')).toContainText(/14-day free trial/i);
+    await expect(page.locator('#waitlist')).not.toContainText(/when RTMX Sync launches/i);
+  });
+
+  test('SITE-110 AC6 no Enterprise self-serve Stripe Price', async ({ page }) => {
+    await page.goto('/pricing');
+    const enterprise = page.locator('.pricing-card', { hasText: 'Enterprise' }).first();
+    await expect(enterprise.getByRole('link', { name: /Talk to sales/i })).toHaveAttribute(
+      'href',
+      '/contact?intent=enterprise',
+    );
+    await expect(enterprise.locator('a[href*="checkout"]')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText(/Enterprise Checkout/i);
+    await expect(page.locator('body')).not.toContainText(/price_/i);
+    await expect(page.getByRole('link', { name: /Buy Enterprise/i })).toHaveCount(0);
+  });
+
+  test('team checkout primary', async ({ page }) => {
+    await page.goto('/pricing');
+    await expect(page.locator('.coming-soon-badge')).toHaveText('Team Sync Available');
+    const teamCard = page.locator('.pricing-card', { hasText: 'Team' }).first();
+    await expect(teamCard.getByRole('link', { name: /14-day free trial/i })).toHaveAttribute(
+      'href',
+      '/checkout',
+    );
+    await expect(teamCard.getByRole('link', { name: 'Self-managed license' })).toHaveAttribute(
+      'href',
+      '/checkout?tab=self-hosted',
+    );
+    await expect(page.locator('#waitlist')).toContainText(/Enterprise interest/i);
+  });
+
+  test('enterprise not checkout', async ({ page }) => {
+    await page.goto('/pricing');
+    const enterprise = page.locator('.pricing-card', { hasText: 'Enterprise' }).first();
+    await expect(enterprise.locator('.cta-button')).toHaveAttribute(
+      'href',
+      '/contact?intent=enterprise',
+    );
+    await expect(enterprise.locator('.cta-button')).not.toHaveAttribute('href', /checkout/);
+    const airGapped = page.locator('.pricing-card', { hasText: 'Air-gapped' }).first();
+    await expect(airGapped.locator('.cta-button')).toHaveAttribute(
+      'href',
+      '/contact?intent=on-prem',
+    );
+    await expect(airGapped.locator('.cta-button')).not.toHaveAttribute('href', /checkout/);
+    await expect(page.locator('body')).not.toContainText(/Enterprise Checkout/i);
+  });
+});
+
 test.describe('customer billing portal', () => {
   test('unauthenticated visitors see sign-in, not API-key form primary', async ({ page }) => {
     let called = false;

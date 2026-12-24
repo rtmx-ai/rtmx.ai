@@ -3,6 +3,7 @@
 ## Status: COMPLETE
 ## Priority: P0
 ## Phase: 6
+## Completed: 2026-12-24
 ## Dependencies: REQ-SITE-106, REQ-SITE-107, REQ-SITE-109
 ## External ID: rtmx-ai/REQ-MONO-019
 
@@ -27,18 +28,25 @@ messaging).
 ## Acceptance Criteria
 
 1. [x] Team primary CTA is hosted Checkout (`/checkout`) for
-   `managed_sync`; secondary CTA remains self-managed `/license`.
-2. [x] Enterprise CTA does **not** create a Checkout Session (waitlist).
-3. [x] On-Prem remains contact sales (mailto until REQ-SITE-113;
-      then `/contact` form — not Checkout).
+   `managed_sync`; secondary CTA remains self-managed license via
+   `/checkout?tab=self-hosted`.
+      Evidence: Playwright `SITE-110 AC1 Team primary CTA is hosted Checkout`.
+2. [x] Enterprise CTA does **not** create a Checkout Session.
+      Evidence: Playwright `SITE-110 AC2 Enterprise CTA does not start Checkout`.
+3. [x] On-Prem remains the `/contact` form — not Checkout.
+      Evidence: Playwright `SITE-110 AC3 On-Prem CTA stays sales contact`.
 4. [x] Page chrome states Team Sync is available; waitlist is not the
    Team buy path.
+      Evidence: Playwright `SITE-110 AC4 pricing chrome says Team Sync is available`.
 5. [x] Waitlist form is Enterprise interest / newsletter copy.
+      Evidence: Playwright `SITE-110 AC5 waitlist is Enterprise interest copy`.
 6. [x] No production UI implies an Enterprise self-serve Stripe Price.
+      Evidence: Playwright `SITE-110 AC6 no Enterprise self-serve Stripe Price`.
 
 ## Test Strategy
 
-- `tests/e2e/checkout.spec.ts` — Team Checkout vs Enterprise/On-Prem
+- `tests/e2e/checkout.spec.ts` (`team checkout primary`, `enterprise not checkout`)
+- `tests/test_website.py::test_private_beta_team_checkout`
 - `tests/e2e/multiplayer.spec.ts` — waitlist reframed; Team available
 
 ## Out of scope

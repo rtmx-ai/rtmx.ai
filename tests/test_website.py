@@ -440,6 +440,45 @@ def test_checkout_success_cancel() -> None:
     assert "SITE-107 AC4 Checkout Session uses billing success and cancel routes" in spec
 
 
+@pytest.mark.req("REQ-SITE-110")
+@pytest.mark.technique_nominal
+def test_private_beta_team_checkout() -> None:
+    """Private-beta pricing drives Team Checkout; Enterprise stays sales-assisted."""
+    pricing = (ROOT / "src" / "pages" / "pricing.astro").read_text()
+    assert "cta: 'Start 14-day free trial'" in pricing
+    assert "ctaHref: '/checkout'" in pricing
+    assert "secondaryCtaHref: '/checkout?tab=self-hosted'" in pricing
+    assert "Team Sync Available" in pricing
+    assert "ctaHref: '/contact?intent=enterprise'" in pricing
+    assert "ctaHref: '/contact?intent=on-prem'" in pricing
+    assert "Enterprise interest list" in pricing
+    assert "Enterprise Checkout" not in pricing
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/pricing/"],
+        text=True,
+        timeout=30,
+    )
+    assert "Team Sync Available" in live
+    assert 'href="/checkout"' in live
+    assert "Start 14-day free trial" in live
+    assert 'href="/contact?intent=enterprise"' in live
+    assert 'href="/contact?intent=on-prem"' in live
+    assert "Enterprise interest" in live
+    assert "Join Waitlist" not in live
+    assert "Enterprise Checkout" not in live
+
+    spec = (ROOT / "tests" / "e2e" / "checkout.spec.ts").read_text()
+    assert "team checkout primary" in spec
+    assert "enterprise not checkout" in spec
+    assert "SITE-110 AC1 Team primary CTA is hosted Checkout" in spec
+    assert "SITE-110 AC2 Enterprise CTA does not start Checkout" in spec
+    assert "SITE-110 AC3 On-Prem CTA stays sales contact" in spec
+    assert "SITE-110 AC4 pricing chrome says Team Sync is available" in spec
+    assert "SITE-110 AC5 waitlist is Enterprise interest copy" in spec
+    assert "SITE-110 AC6 no Enterprise self-serve Stripe Price" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():
