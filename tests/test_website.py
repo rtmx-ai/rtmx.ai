@@ -608,6 +608,31 @@ def test_unified_purchase_hub() -> None:
     assert "SITE-123 AC3 CTA label follows Stripe or license for the active tab" in spec
 
 
+@pytest.mark.req("REQ-SITE-129")
+@pytest.mark.technique_nominal
+def test_individual_account_copy() -> None:
+    """Individual tab copy is account-first and omits seat chrome."""
+    checkout = (ROOT / "src" / "pages" / "checkout.astro").read_text()
+    assert 'data-testid="individual-lede"' in checkout
+    assert "Your RTMX account is how you use Sync and collaborate with others." in checkout
+    assert "not a seat pack, not a personal org purchase" in checkout
+    assert "Continue with your RTMX account" in checkout
+
+    live_checkout = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/checkout/?tab=individual"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="individual-lede"' in live_checkout
+    assert "Your RTMX account is how you use Sync and collaborate with others." in live_checkout
+    assert "not a seat pack, not a personal org purchase" in live_checkout
+
+    spec = (ROOT / "tests" / "e2e" / "checkout.spec.ts").read_text()
+    assert "individual account copy (SITE-129)" in spec
+    assert "SITE-129 AC1 Individual tab has no seat-locked chrome" in spec
+    assert "SITE-129 AC2 Individual lede and CTA are account-oriented" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():

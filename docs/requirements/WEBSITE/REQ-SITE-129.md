@@ -1,6 +1,7 @@
 # REQ-SITE-129: Individual Account-First Copy
 
 ## Status: COMPLETE
+## Completed: 2026-12-24
 
 ## Metadata
 - **Category**: WEBSITE
@@ -19,9 +20,17 @@ collaborating with others — not seat quantity or personal-org provisioning.
 
 ## Acceptance Criteria
 
-1. [ ] No seat-locked / “1 seat” Individual chrome.
-2. [ ] Account-oriented lede and CTA.
-3. [ ] Playwright asserts copy.
+1. [x] No seat-locked / “1 seat” Individual chrome.
+      Evidence: Playwright `SITE-129 AC1 Individual tab has no seat-locked chrome`.
+2. [x] Account-oriented lede and CTA.
+      Evidence: Playwright `SITE-129 AC2 Individual lede and CTA are account-oriented`.
+3. [x] Playwright asserts copy.
+      Evidence: Playwright covering title `individual account copy (SITE-129)`.
+
+## Test Strategy
+
+- `tests/e2e/checkout.spec.ts` (`individual account copy (SITE-129)`)
+- `tests/test_website.py::test_individual_account_copy`
 
 ## Effort Estimate
 

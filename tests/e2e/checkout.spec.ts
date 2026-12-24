@@ -1620,6 +1620,43 @@ test.describe('SITE-123 unified purchase hub', () => {
   });
 });
 
+test.describe('SITE-129 individual account copy', () => {
+  test('SITE-129 AC1 Individual tab has no seat-locked chrome', async ({ page }) => {
+    await page.goto('/checkout?tab=individual');
+    const panel = page.getByTestId('checkout-panel-individual');
+    await expect(panel).toBeVisible();
+    await expect(panel).not.toContainText(/Seats locked/i);
+    await expect(panel).not.toContainText(/1 seat/i);
+    await expect(panel).not.toContainText(/quantity 1/i);
+    await expect(page.getByTestId('checkout-cta')).not.toContainText(/1 seat/i);
+    await expect(page.locator('#quantity')).toBeHidden();
+  });
+
+  test('SITE-129 AC2 Individual lede and CTA are account-oriented', async ({ page }) => {
+    await page.goto('/checkout?tab=individual');
+    await expect(page.getByTestId('individual-lede')).toContainText(
+      'Your RTMX account is how you use Sync and collaborate with others.',
+    );
+    await expect(page.getByTestId('individual-account-note')).toContainText(
+      'not a seat pack, not a personal org purchase',
+    );
+    await expect(page.getByTestId('checkout-cta')).toHaveText('Continue with your RTMX account');
+  });
+
+  test('individual account copy (SITE-129)', async ({ page }) => {
+    await page.goto('/checkout?tab=individual');
+    await expect(page.getByTestId('checkout-panel-individual')).toBeVisible();
+    await expect(page.getByTestId('individual-lede')).toContainText(/RTMX account/i);
+    await expect(page.getByTestId('individual-account-note')).toContainText(/not a seat/i);
+    await expect(page.getByTestId('checkout-panel-individual')).not.toContainText(/Seats locked/i);
+    await expect(page.getByTestId('checkout-cta')).toHaveText('Continue with your RTMX account');
+    await expect(page.getByTestId('checkout-cta')).not.toContainText(/1 seat/i);
+  });
+});
+
+
+
+
 
 
 
