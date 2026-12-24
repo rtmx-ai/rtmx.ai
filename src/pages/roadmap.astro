@@ -87,7 +87,7 @@ function getStatusLabel(status: string): string {
     </section>
 
     <section class="phases-section not-content">
-      <div class="phases-grid">
+      <div class="phases-grid not-content">
         {phases.map((phase) => (
           <div class={`phase-card ${getStatusClass(phase.status)}`} data-sync-phase={phase.phase}>
             <div class="phase-header">

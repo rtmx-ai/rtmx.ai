@@ -103,6 +103,28 @@ def test_oauth_login() -> None:
         assert parsed.get("detail")
 
 
+@pytest.mark.req("REQ-SITE-025")
+@pytest.mark.technique_nominal
+def test_grid_alignment() -> None:
+    """Every named grid container carries not-content (REQ-SITE-025)."""
+    import re
+
+    grid_class = re.compile(r'class="([^"]*)"')
+    missing: list[str] = []
+    found = 0
+    for path in sorted((ROOT / "src").rglob("*.astro")):
+        text = path.read_text()
+        for match in grid_class.finditer(text):
+            classes = match.group(1).split()
+            if not any(token == "grid" or token.endswith("-grid") for token in classes):
+                continue
+            found += 1
+            if "not-content" not in classes:
+                missing.append(f"{path.relative_to(ROOT)}: {match.group(1)}")
+    assert found >= 10, f"expected named grid containers, found {found}"
+    assert missing == [], "grid containers missing not-content:\n" + "\n".join(missing)
+
+
 @pytest.mark.req("REQ-SITE-109")
 @pytest.mark.technique_nominal
 def test_production_sync_url_in_deploy_workflow() -> None:
