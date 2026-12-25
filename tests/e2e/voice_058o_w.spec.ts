@@ -7,8 +7,18 @@ import { test, expect } from '@playwright/test';
 test.describe('Site voice P2 (SITE-173–181)', () => {
   test('home has one Sync lede (SITE-173)', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByTestId('hero-lede')).toContainText(/RTMX Sync/i);
+    const lede = page.getByTestId('hero-lede');
+    await expect(lede).toBeVisible();
+    const text = (await lede.innerText()).replace(/\s+/g, ' ').trim();
+    expect(text).toMatch(/RTMX Sync/i);
+    expect(text).toMatch(/open-source rtmx CLI is how you enter/i);
+    expect(text.split(/(?<=\.)\s+/).filter(Boolean)).toHaveLength(1);
+    await expect(page.locator('.hero-header [data-testid="hero-lede"]')).toHaveCount(1);
     await expect(page.locator('.hero-ucp')).toHaveCount(0);
+    await expect(page.locator('.hero-header')).not.toContainText(/product surface/i);
+    await expect(page.locator('.hero-header')).not.toContainText(
+      /converge on requirements, and ship/i,
+    );
   });
 
   test('sync close CTA is plain language (SITE-174)', async ({ page }) => {
