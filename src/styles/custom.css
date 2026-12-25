@@ -25,6 +25,17 @@
   --rtmx-text: #f9fafb;
   --rtmx-text-muted: #9ca3af;
   --rtmx-text-dim: #6b7280;
+  --rtmx-white: #ffffff;
+  --rtmx-status-complete: #22c55e;
+  --rtmx-status-wip: #f59e0b;
+  --rtmx-early-access: #22c55e;
+  --rtmx-early-access-dark: #16a34a;
+  --rtmx-terminal-header-from: #3d3d3d;
+  --rtmx-terminal-header-to: #2d2d2d;
+  --rtmx-terminal-close: #ff5f56;
+  --rtmx-terminal-minimize: #ffbd2e;
+  --rtmx-terminal-maximize: #27ca40;
+  --rtmx-prompt-command: #60a5fa;
 
   /* Compact Starlight site header — matches dense marketing chrome */
   --sl-nav-height: 3rem;
@@ -86,7 +97,7 @@
     in srgb,
     var(--sl-color-asides-border) 14%,
     var(--rtmx-bg-card, #171717)
-  ) !important;
+  );
 }
 
 .starlight-aside__title {
@@ -100,13 +111,13 @@
 
 .starlight-aside__content a,
 .sl-markdown-content .starlight-aside a {
-  color: var(--rtmx-emerald-light, #6ee7b7) !important;
+  color: var(--rtmx-emerald-light, #6ee7b7);
   text-decoration-color: color-mix(in srgb, var(--rtmx-emerald-light, #6ee7b7) 45%, transparent);
 }
 
 .starlight-aside__content a:hover,
 .sl-markdown-content .starlight-aside a:hover {
-  color: var(--rtmx-text, #f9fafb) !important;
+  color: var(--rtmx-text, #f9fafb);
 }
 
 /* Inline code - high contrast pill style */
@@ -190,8 +201,8 @@
 
 /* Early Access button - prominent CTA */
 .early-access-button {
-  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--rtmx-early-access) 0%, var(--rtmx-early-access-dark) 100%);
+  color: var(--rtmx-white);
   font-weight: 700;
   padding: 1rem 2rem;
   border-radius: 0.5rem;
@@ -204,7 +215,7 @@
 
 .early-access-button:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 20px rgba(34, 197, 94, 0.4);
+  box-shadow: 0 4px 20px color-mix(in srgb, var(--rtmx-early-access) 40%, transparent);
 }
 
 /* Feature grid */
@@ -302,7 +313,7 @@
 }
 
 .comparison-table .check {
-  color: #22c55e;
+  color: var(--rtmx-status-complete);
 }
 
 .comparison-table .cross {
@@ -311,11 +322,11 @@
 
 /* Status badge colors */
 .status-complete {
-  color: #22c55e;
+  color: var(--rtmx-status-complete);
 }
 
 .status-wip {
-  color: #f59e0b;
+  color: var(--rtmx-status-wip);
 }
 
 .status-pending {
@@ -411,7 +422,7 @@ iframe:focus-visible,
 
 /* Pagination links - override the outline:none but only show on :focus-visible */
 .pagination-links a:focus-visible {
-  outline: 2px solid #10b981 !important;
+  outline: 2px solid var(--rtmx-emerald);
   outline-offset: 2px;
 }
 
@@ -491,28 +502,28 @@ iframe:focus-visible,
 .not-content a.hero-button.primary,
 a.hero-button.primary,
 a.github-button {
-  color: var(--rtmx-bg) !important;
+  color: var(--rtmx-bg);
   text-decoration: none;
 }
 
 .sl-markdown-content a.hero-button.secondary,
 .not-content a.hero-button.secondary,
 a.hero-button.secondary {
-  color: var(--rtmx-emerald) !important;
+  color: var(--rtmx-emerald);
   text-decoration: none;
 }
 
 .sl-markdown-content a.hero-button.secondary:hover,
 .not-content a.hero-button.secondary:hover,
 a.hero-button.secondary:hover {
-  color: var(--rtmx-bg) !important;
+  color: var(--rtmx-bg);
 }
 
 a.sync-cta.primary,
 a.sync-cta.primary:visited,
 a.sync-cta.primary:hover {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
+  color: var(--rtmx-white);
+  -webkit-text-fill-color: var(--rtmx-white);
   text-decoration: none;
 }
 
@@ -525,22 +536,22 @@ body:has(.rtmx-splash) .hero,
 body:has(.rtmx-splash) main > header,
 body:has(.rtmx-splash) .content-panel > header,
 body:has(.rtmx-splash) [aria-label='Main'] > header {
-  display: none !important;
+  display: none;
 }
 
 body:has(.rtmx-splash) .main-pane,
 body:has(.rtmx-splash) .content-panel {
-  padding: 0 !important;
-  padding-block: 0 !important;
+  padding: 0;
+  padding-block: 0;
 }
 
 body:has(.rtmx-splash) .sl-container {
-  max-width: 100% !important;
-  padding: 0 !important;
+  max-width: 100%;
+  padding: 0;
 }
 
 body:has(.rtmx-splash) main {
-  padding: 0 !important;
+  padding: 0;
 }
 
 .rtmx-splash .license-header {
@@ -604,7 +615,7 @@ body:has(.rtmx-splash) main {
    ============================================================ */
 
 .terminal-header {
-  background: linear-gradient(180deg, #3d3d3d 0%, #2d2d2d 100%);
+  background: linear-gradient(180deg, var(--rtmx-terminal-header-from) 0%, var(--rtmx-terminal-header-to) 100%);
   padding: 8px 12px;
   display: flex;
   align-items: center;
@@ -623,15 +634,15 @@ body:has(.rtmx-splash) main {
 }
 
 .terminal-btn.close {
-  background: #ff5f56;
+  background: var(--rtmx-terminal-close);
 }
 
 .terminal-btn.minimize {
-  background: #ffbd2e;
+  background: var(--rtmx-terminal-minimize);
 }
 
 .terminal-btn.maximize {
-  background: #27ca40;
+  background: var(--rtmx-terminal-maximize);
 }
 
 .terminal-title {
@@ -667,7 +678,7 @@ body:has(.rtmx-splash) main {
 }
 
 .prompt-command {
-  color: #60a5fa;
+  color: var(--rtmx-prompt-command);
 }
 
 .terminal-content {
@@ -692,12 +703,12 @@ body:has(.rtmx-splash) main {
   border-color: var(--rtmx-emerald);
 }
 .expressive-code .copy:has(.feedback.show) button {
-  background: color-mix(in srgb, var(--rtmx-emerald) 35%, transparent) !important;
-  opacity: 1 !important;
+  background: color-mix(in srgb, var(--rtmx-emerald) 35%, transparent);
+  opacity: 1;
 }
 .expressive-code .copy:has(.feedback.show) button::before {
-  background-color: var(--rtmx-emerald) !important;
+  background-color: var(--rtmx-emerald);
   /* checkmark mask */
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") !important;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
 }

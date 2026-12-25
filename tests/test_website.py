@@ -1074,6 +1074,44 @@ def test_cli_docs() -> None:
         assert f"'{command}'" in spec
 
 
+@pytest.mark.req("REQ-SITE-012")
+@pytest.mark.technique_nominal
+def test_css_quality() -> None:
+    """custom.css uses design tokens, shared terminal styles, and no !important."""
+    css = (ROOT / "src" / "styles" / "custom.css").read_text()
+    assert "!important" not in css
+    assert "--rtmx-emerald:" in css
+    assert "--rtmx-bg:" in css
+    assert "--rtmx-text:" in css
+    assert "--rtmx-white:" in css
+    assert "--rtmx-status-complete:" in css
+    assert "--rtmx-terminal-header-from:" in css
+    assert "Shared Terminal Component Styles" in css
+    assert ".terminal-header" in css
+    assert "color: var(--rtmx-status-complete)" in css
+    assert "var(--rtmx-terminal-close)" in css
+    assert "var(--rtmx-early-access)" in css
+
+    leftover: list[str] = []
+    for line in css.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("--") or stripped.startswith("*") or stripped.startswith("/*"):
+            continue
+        if any(token in stripped for token in ("#", "rgb(", "rgba(", "hsl(", "hsla(")):
+            if "var(" in stripped and "#" in stripped:
+                continue
+            leftover.append(stripped)
+    assert leftover == []
+
+    terminal = (ROOT / "src" / "components" / "Terminal.astro").read_text()
+    animated = (ROOT / "src" / "components" / "AnimatedTerminal.astro").read_text()
+    assert "shared terminal styles are in custom.css" in terminal
+    assert "shared terminal styles are in custom.css" in animated
+
+    spec = (ROOT / "tests" / "e2e" / "css_quality.spec.ts").read_text()
+    assert "SITE-012 AC1 custom.css has tokens, shared terminal styles, and no !important" in spec
+
+
 @pytest.mark.req("REQ-SITE-016")
 @pytest.mark.technique_nominal
 def test_blog_cadence() -> None:
