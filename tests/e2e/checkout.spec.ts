@@ -1795,6 +1795,176 @@ test.describe('SITE-124 collapsed org UI', () => {
   });
 });
 
+test.describe('SITE-125 individual path', () => {
+  test('SITE-125 AC1 Individual tab is the superseded account-first path', async ({
+    page,
+  }) => {
+    await page.goto('/checkout?tab=individual');
+    await expect(page.getByTestId('checkout-panel-individual')).toBeVisible();
+    await expect(page.getByTestId('individual-lede')).toContainText(/RTMX account/i);
+    await expect(page.getByTestId('individual-account-note')).toContainText(
+      'not a seat pack, not a personal org purchase',
+    );
+    await expect(page.getByTestId('checkout-hosted-shared')).toBeHidden();
+    await expect(page.getByTestId('checkout-cta')).toHaveText('Continue with your RTMX account');
+  });
+
+  test('SITE-125 AC2 Individual does not create or reuse a personal org', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({ token: 'test-session-token', email: 'buyer@example.com' }),
+      );
+    });
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          tier: 'free',
+        }),
+      });
+    });
+    let orgPosts = 0;
+    await page.route('**/orgs', async (route) => {
+      if (route.request().method() === 'POST') {
+        orgPosts += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'x', name: 'Should Not Create', slug: 'x' }),
+        });
+        return;
+      }
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ organizations: [] }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto('/checkout?tab=individual');
+    await expect(page.getByTestId('checkout-panel-individual')).toBeVisible();
+    await expect(page.getByTestId('personal-org-status')).toContainText(/buyer@example.com|Signed in/i);
+    await expect(page.getByTestId('org-session-panel')).toBeHidden();
+    expect(orgPosts).toBe(0);
+  });
+
+  test('SITE-125 AC3 Individual does not start Team quantity-1 Checkout', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({ token: 'test-session-token', email: 'buyer@example.com' }),
+      );
+    });
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          tier: 'free',
+        }),
+      });
+    });
+    await page.route('**/orgs', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ organizations: [] }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+    let checkoutBody: { quantity?: number; offering?: string } | null = null;
+    await page.route('**/billing/checkout', async (route) => {
+      checkoutBody = route.request().postDataJSON() as { quantity?: number; offering?: string };
+      await route.abort();
+    });
+
+    await page.goto('/checkout?tab=individual');
+    await expect(page.getByTestId('checkout-panel-individual')).toBeVisible();
+    await expect(page.locator('#quantity')).toBeHidden();
+    await page.getByTestId('checkout-cta').click();
+    await expect(page.locator('#checkout-message')).toContainText(/public organization/i);
+    expect(checkoutBody).toBeNull();
+  });
+
+  test('individual path (SITE-125)', async ({ page }) => {
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({ token: 'test-session-token', email: 'buyer@example.com' }),
+      );
+    });
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          tier: 'free',
+        }),
+      });
+    });
+    let orgPosts = 0;
+    await page.route('**/orgs', async (route) => {
+      if (route.request().method() === 'POST') {
+        orgPosts += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'x', name: 'Should Not Create', slug: 'x' }),
+        });
+        return;
+      }
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ organizations: [] }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+    let checkoutCalled = false;
+    await page.route('**/billing/checkout', async (route) => {
+      checkoutCalled = true;
+      await route.abort();
+    });
+
+    await page.goto('/checkout?tab=individual');
+    await expect(page.getByTestId('individual-account-note')).toContainText(
+      'not a seat pack, not a personal org purchase',
+    );
+    await expect(page.getByTestId('checkout-hosted-shared')).toBeHidden();
+    await expect(page.locator('#quantity')).toBeHidden();
+    expect(orgPosts).toBe(0);
+    await page.getByTestId('checkout-cta').click();
+    await expect(page.locator('#checkout-message')).toContainText(/public organization/i);
+    expect(checkoutCalled).toBe(false);
+    expect(orgPosts).toBe(0);
+  });
+});
+
 
 
 

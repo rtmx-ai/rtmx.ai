@@ -704,6 +704,38 @@ def test_collapsed_org_ui() -> None:
     assert "SITE-124 AC3 creating an org selects it for Checkout" in spec
 
 
+@pytest.mark.req("REQ-SITE-125")
+@pytest.mark.technique_nominal
+def test_individual_path() -> None:
+    """SITE-125 personal-org quantity 1 is historical; Individual is account-first."""
+    req = (ROOT / "docs" / "requirements" / "WEBSITE" / "REQ-SITE-125.md").read_text()
+    assert "Historical" in req
+    assert "Superseded by" in req
+    assert "REQ-SITE-129" in req
+    assert "REQ-SITE-130" in req
+    assert "REQ-SITE-131" in req
+
+    checkout = (ROOT / "src" / "pages" / "checkout.astro").read_text()
+    assert "ensurePersonalOrg" not in checkout
+    assert "not a seat pack, not a personal org purchase" in checkout
+    assert "SITE-130: account-only — no personal-org mint, no Team org chrome." in checkout
+
+    live_checkout = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/checkout/?tab=individual"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="individual-lede"' in live_checkout
+    assert "not a seat pack, not a personal org purchase" in live_checkout
+    assert "ensurePersonalOrg" not in live_checkout
+
+    spec = (ROOT / "tests" / "e2e" / "checkout.spec.ts").read_text()
+    assert "individual path (SITE-125)" in spec
+    assert "SITE-125 AC1 Individual tab is the superseded account-first path" in spec
+    assert "SITE-125 AC2 Individual does not create or reuse a personal org" in spec
+    assert "SITE-125 AC3 Individual does not start Team quantity-1 Checkout" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():
