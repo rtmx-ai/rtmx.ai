@@ -883,6 +883,34 @@ def test_public_affiliate() -> None:
     assert "SITE-131 AC2 private org targets rejected for free Individual" in spec
 
 
+@pytest.mark.req("REQ-SITE-132")
+@pytest.mark.technique_nominal
+def test_multi_org_github_affiliate() -> None:
+    """Account shows GitHub candidates and multi public-org memberships."""
+    account = (ROOT / "src" / "pages" / "account.astro").read_text()
+    assert 'data-testid="github-affiliation"' in account
+    assert 'data-testid="github-org-candidates"' in account
+    assert 'data-testid="org-membership-list"' in account
+    assert "Private Sync orgs stay on the Team path." in account
+    assert "select-org-" in account
+
+    live_account = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/account/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="github-affiliation"' in live_account
+    assert 'data-testid="github-org-candidates"' in live_account
+    assert 'data-testid="org-membership-list"' in live_account
+
+    spec = (ROOT / "tests" / "e2e" / "account.spec.ts").read_text()
+    assert "multi org github affiliate (SITE-132)" in spec
+    assert "SITE-132 AC1 GitHub candidates rendered when API returns orgs" in spec
+    assert "SITE-132 AC2 affiliate with two public orgs without Team Checkout" in spec
+    assert "SITE-132 AC3 membership list shows all orgs and active org is selectable" in spec
+    assert "SITE-132 AC4 Individual still refuses private org targets" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():

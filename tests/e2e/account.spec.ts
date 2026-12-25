@@ -357,6 +357,235 @@ test.describe('account page', () => {
     await expect(page.getByTestId('org-membership-list')).toContainText('active');
   });
 
+  async function stubSignedInAccount132(
+    page: Page,
+    options?: {
+      memberships?: Array<{ id: string; name: string; slug: string; visibility: string }>;
+      githubOrgs?: Array<{ id: number; login: string; description: string }>;
+    },
+  ) {
+    let memberships = options?.memberships ?? [
+      { id: 'p1', name: 'OSS Lab', slug: 'oss-lab', visibility: 'public' },
+    ];
+    const githubOrgs = options?.githubOrgs ?? [
+      { id: 1, login: 'oss-lab', description: 'Already affiliated' },
+      { id: 2, login: 'rtmx-ai', description: 'RTMX' },
+    ];
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer',
+          tier: 'free',
+        }),
+      });
+    });
+    await page.route(/\/orgs$/, async (route) => {
+      if (route.request().url().includes('/auth/github')) {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ organizations: memberships }),
+      });
+    });
+    await page.route('**/auth/github/orgs/affiliate', async (route) => {
+      const body = route.request().postDataJSON() as { login?: string };
+      const login = body.login || 'rtmx-ai';
+      memberships = [
+        ...memberships.filter((org) => org.slug !== login),
+        { id: login, name: login, slug: login, visibility: 'public' },
+      ];
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: login,
+          name: login,
+          slug: login,
+          visibility: 'public',
+          role: 'member',
+          action: 'joined',
+        }),
+      });
+    });
+    await page.route('**/connections', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ connections: [] }),
+      });
+    });
+    await page.route('**/adoption', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ schema_version: 'adoption-v1', entries: [] }),
+      });
+    });
+    await page.route('**/auth/github/orgs', async (route) => {
+      if (route.request().url().includes('/affiliate')) {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ orgs: githubOrgs }),
+      });
+    });
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({
+          token: 'test-session',
+          email: 'buyer@example.com',
+          display_name: 'Buyer',
+          user_id: 'u1',
+        }),
+      );
+      localStorage.removeItem('rtmx.active_org');
+    });
+  }
+
+  test('SITE-132 AC1 GitHub candidates rendered when API returns orgs', async ({
+    page,
+  }) => {
+    await stubSignedInAccount132(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    await expect(page.getByTestId('github-affiliation')).toBeVisible();
+    await expect(page.getByTestId('github-org-candidates')).toContainText('rtmx-ai');
+    await expect(page.getByTestId('github-org-candidates')).toContainText('oss-lab');
+  });
+
+  test('SITE-132 AC2 affiliate with two public orgs without Team Checkout', async ({
+    page,
+  }) => {
+    let checkoutCalled = false;
+    await page.route('**/billing/checkout', async (route) => {
+      checkoutCalled = true;
+      await route.abort();
+    });
+    await stubSignedInAccount132(page, {
+      memberships: [],
+      githubOrgs: [
+        { id: 1, login: 'oss-lab', description: 'OSS Lab' },
+        { id: 2, login: 'rtmx-ai', description: 'RTMX' },
+      ],
+    });
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    await page.getByTestId('affiliate-gh-oss-lab').click();
+    await expect(page.locator('#gh-affiliate-message')).toContainText(/Affiliated with oss-lab/i);
+    await page.getByTestId('affiliate-gh-rtmx-ai').click();
+    await expect(page.locator('#gh-affiliate-message')).toContainText(/Affiliated with rtmx-ai/i);
+    await expect(page.getByTestId('org-membership-list')).toContainText('oss-lab');
+    await expect(page.getByTestId('org-membership-list')).toContainText('rtmx-ai');
+    expect(checkoutCalled).toBe(false);
+  });
+
+  test('SITE-132 AC3 membership list shows all orgs and active org is selectable', async ({
+    page,
+  }) => {
+    await stubSignedInAccount132(page, {
+      memberships: [
+        { id: 'p1', name: 'OSS Lab', slug: 'oss-lab', visibility: 'public' },
+        { id: 'p2', name: 'rtmx-ai', slug: 'rtmx-ai', visibility: 'public' },
+      ],
+    });
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    const list = page.getByTestId('org-membership-list');
+    await expect(list).toContainText('oss-lab');
+    await expect(list).toContainText('rtmx-ai');
+    await expect(list.locator('li', { hasText: 'oss-lab' })).toContainText('active');
+    await page.getByTestId('select-org-rtmx-ai').click();
+    await expect(list.locator('li', { hasText: 'rtmx-ai' })).toContainText('active');
+    await expect(list.locator('.org-active-badge')).toHaveCount(1);
+  });
+
+  test('SITE-132 AC4 Individual still refuses private org targets', async ({ page }) => {
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({ token: 'test-session-token', email: 'buyer@example.com' }),
+      );
+    });
+    await page.route('**/orgs', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            organizations: [
+              { id: 'p1', name: 'OSS Lab', slug: 'oss-lab', visibility: 'public' },
+              { id: 'v1', name: 'Secret Co', slug: 'secret-co', visibility: 'private' },
+            ],
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+    let checkoutCalled = false;
+    await page.route('**/billing/checkout', async (route) => {
+      checkoutCalled = true;
+      await route.abort();
+    });
+
+    await page.goto('/checkout?tab=individual');
+    await expect(page.getByTestId('individual-public-org').locator('option[value="secret-co"]')).toHaveCount(0);
+    await page.evaluate(() => {
+      const el = document.getElementById('individual-public-org') as HTMLSelectElement;
+      const opt = document.createElement('option');
+      opt.value = 'secret-co';
+      opt.textContent = 'Secret Co (secret-co)';
+      el.appendChild(opt);
+      el.value = 'secret-co';
+    });
+    await page.getByTestId('checkout-cta').click();
+    await expect(page.locator('#checkout-message')).toContainText(
+      /public organizations|Team for private/i,
+    );
+    expect(checkoutCalled).toBe(false);
+  });
+
+  test('multi org github affiliate (SITE-132)', async ({ page }) => {
+    let checkoutCalled = false;
+    await page.route('**/billing/checkout', async (route) => {
+      checkoutCalled = true;
+      await route.abort();
+    });
+    await stubSignedInAccount132(page, {
+      memberships: [],
+      githubOrgs: [
+        { id: 1, login: 'oss-lab', description: 'OSS Lab' },
+        { id: 2, login: 'rtmx-ai', description: 'RTMX' },
+      ],
+    });
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    await expect(page.getByTestId('github-org-candidates')).toContainText('oss-lab');
+    await expect(page.getByTestId('github-org-candidates')).toContainText('rtmx-ai');
+    await page.getByTestId('affiliate-gh-oss-lab').click();
+    await expect(page.locator('#gh-affiliate-message')).toContainText(/Affiliated with oss-lab/i);
+    await page.getByTestId('affiliate-gh-rtmx-ai').click();
+    await expect(page.locator('#gh-affiliate-message')).toContainText(/Affiliated with rtmx-ai/i);
+    const list = page.getByTestId('org-membership-list');
+    await expect(list).toContainText('oss-lab');
+    await expect(list).toContainText('rtmx-ai');
+    await expect(list.locator('li', { hasText: 'rtmx-ai' })).toContainText('active');
+    await page.getByTestId('select-org-oss-lab').click();
+    await expect(list.locator('li', { hasText: 'oss-lab' })).toContainText('active');
+    expect(checkoutCalled).toBe(false);
+  });
+
   test('SITE-133: adoption recommendations show rtmx-ai/rtmx and Join CTA', async ({ page }) => {
     let memberships: { id: string; name: string; slug: string; visibility: string }[] = [];
     await page.route('**/auth/me', async (route) => {
