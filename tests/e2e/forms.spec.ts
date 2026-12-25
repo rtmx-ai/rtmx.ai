@@ -203,6 +203,20 @@ test.describe('Page smoke tests', () => {
     await expect(page.locator('.hero-title')).toBeVisible();
   });
 
+  test('SITE-015 AC1 social proof section is visible on the landing page', async ({ page }) => {
+    await page.goto('/');
+    const strip = page.locator('.social-proof-strip');
+    await expect(strip).toBeVisible();
+    await expect(strip.locator('.social-proof-github')).toHaveAttribute(
+      'href',
+      'https://github.com/rtmx-ai/rtmx',
+    );
+    await expect(strip).toContainText('Open Source on GitHub');
+    await expect(strip).toContainText('Used to build RTMX itself');
+    await expect(strip).toContainText('Requirements tracked in git');
+    await expect(strip).toContainText('Apache 2.0 Licensed');
+  });
+
   test('pricing page loads', async ({ page }) => {
     await page.goto('/pricing');
     await expect(page.locator('.pricing-grid')).toBeVisible();

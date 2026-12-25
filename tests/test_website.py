@@ -177,6 +177,30 @@ def test_landing_page() -> None:
     assert "comparison-table" in live
 
 
+@pytest.mark.req("REQ-SITE-015")
+@pytest.mark.technique_nominal
+def test_social_proof() -> None:
+    """Landing page shows GitHub social proof and trust metrics."""
+    hero = (ROOT / "src" / "components" / "Hero.astro").read_text()
+    assert 'class="social-proof-strip"' in hero
+    assert "Open Source on GitHub" in hero
+    assert "https://github.com/rtmx-ai/rtmx" in hero
+    assert "Used to build RTMX itself" in hero
+    assert "Requirements tracked in git" in hero
+    assert "Apache 2.0 Licensed" in hero
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/"],
+        text=True,
+        timeout=30,
+    )
+    assert "social-proof-strip" in live
+    assert "Open Source on GitHub" in live
+    assert "Used to build RTMX itself" in live
+    assert "Requirements tracked in git" in live
+    assert "Apache 2.0 Licensed" in live
+
+
 @pytest.mark.req("REQ-SITE-013")
 @pytest.mark.technique_nominal
 def test_email_capture() -> None:
