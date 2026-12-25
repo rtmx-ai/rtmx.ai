@@ -673,6 +673,37 @@ def test_individual_account_copy() -> None:
     assert "SITE-129 AC2 Individual lede and CTA are account-oriented" in spec
 
 
+@pytest.mark.req("REQ-SITE-124")
+@pytest.mark.technique_nominal
+def test_collapsed_org_ui() -> None:
+    """Checkout org UI is create-only with zero orgs and a single selector otherwise."""
+    checkout = (ROOT / "src" / "pages" / "checkout.astro").read_text()
+    assert 'data-testid="org-select-wrap"' in checkout
+    assert 'data-testid="org-create-wrap"' in checkout
+    assert 'data-testid="org-create"' in checkout
+    assert "Create organization" in checkout
+    assert "Create new organization" in checkout
+    assert "CREATE_SENTINEL" in checkout
+    assert "orgSelect.value = org.slug || org.id" in checkout
+
+    live_checkout = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/checkout/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="org-select-wrap"' in live_checkout
+    assert 'data-testid="org-create-wrap"' in live_checkout
+    assert 'data-testid="org-create"' in live_checkout
+    assert "Create organization" in live_checkout
+    assert "SITE-124" in live_checkout
+
+    spec = (ROOT / "tests" / "e2e" / "checkout.spec.ts").read_text()
+    assert "collapsed org UI (SITE-124)" in spec
+    assert "SITE-124 AC1 zero orgs shows create-only without an org select" in spec
+    assert "SITE-124 AC2 memberships show one selector with create as an option" in spec
+    assert "SITE-124 AC3 creating an org selects it for Checkout" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():

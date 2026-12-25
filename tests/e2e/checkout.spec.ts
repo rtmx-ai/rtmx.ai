@@ -1654,6 +1654,147 @@ test.describe('SITE-129 individual account copy', () => {
   });
 });
 
+test.describe('SITE-124 collapsed org UI', () => {
+  async function seedSignedInCheckout(
+    page: Page,
+    organizations: Array<{ id: string; name: string; slug: string }>,
+  ): Promise<void> {
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({ token: 'test-session-token', email: 'buyer@example.com' }),
+      );
+    });
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          tier: 'free',
+        }),
+      });
+    });
+    await page.route('**/orgs', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ organizations }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+  }
+
+  test('SITE-124 AC1 zero orgs shows create-only without an org select', async ({
+    page,
+  }) => {
+    await seedSignedInCheckout(page, []);
+    await page.goto('/checkout');
+    await expect(page.getByTestId('org-session-panel')).toBeVisible();
+    await expect(page.getByTestId('org-select-wrap')).toBeHidden();
+    await expect(page.getByTestId('org-create-wrap')).toBeVisible();
+    await expect(page.getByTestId('org-create-name')).toBeVisible();
+    await expect(page.getByTestId('org-create')).toHaveText('Create organization');
+    await expect(page.getByTestId('org-help-empty')).toBeVisible();
+  });
+
+  test('SITE-124 AC2 memberships show one selector with create as an option', async ({
+    page,
+  }) => {
+    await seedSignedInCheckout(page, [{ id: 'o1', name: 'Acme', slug: 'acme' }]);
+    await page.goto('/checkout');
+    await expect(page.getByTestId('org-select-wrap')).toBeVisible();
+    await expect(page.getByTestId('org-create-wrap')).toBeHidden();
+    const select = page.getByTestId('org-select');
+    await expect(select).toHaveValue('acme');
+    await expect(select.locator('option[value="__create__"]')).toHaveCount(1);
+    await expect(select.locator('option[value="__create__"]')).toHaveText(
+      'Create new organization…',
+    );
+    await select.selectOption('__create__');
+    await expect(page.getByTestId('org-create-wrap')).toBeVisible();
+    await expect(page.getByTestId('org-select-wrap')).toBeVisible();
+  });
+
+  test('SITE-124 AC3 creating an org selects it for Checkout', async ({ page }) => {
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({ token: 'test-session-token', email: 'buyer@example.com' }),
+      );
+    });
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'u1',
+          email: 'buyer@example.com',
+          display_name: 'Buyer Example',
+          tier: 'free',
+        }),
+      });
+    });
+    const orgs: Array<{ id: string; name: string; slug: string }> = [];
+    await page.route('**/orgs', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ organizations: orgs }),
+        });
+        return;
+      }
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON() as { name?: string };
+        const created = {
+          id: 'o2',
+          name: body.name || 'Globex',
+          slug: 'globex',
+        };
+        orgs.push(created);
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(created),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto('/checkout');
+    await expect(page.getByTestId('org-create-wrap')).toBeVisible();
+    await page.getByTestId('org-create-name').fill('Globex');
+    await page.getByTestId('org-create').click();
+    await expect(page.locator('#checkout-message')).toContainText(/Created organization Globex/i);
+    await expect(page.getByTestId('org-select-wrap')).toBeVisible();
+    await expect(page.getByTestId('org-select')).toHaveValue('globex');
+    await expect(page.getByTestId('org-create-wrap')).toBeHidden();
+  });
+
+  test('collapsed org UI (SITE-124)', async ({ page }) => {
+    await seedSignedInCheckout(page, []);
+    await page.goto('/checkout');
+    await expect(page.getByTestId('org-select-wrap')).toBeHidden();
+    await expect(page.getByTestId('org-create-wrap')).toBeVisible();
+    await expect(page.getByTestId('org-create')).toHaveText('Create organization');
+
+    await seedSignedInCheckout(page, [{ id: 'o1', name: 'Acme', slug: 'acme' }]);
+    await page.reload();
+    await expect(page.getByTestId('org-select-wrap')).toBeVisible();
+    await expect(page.getByTestId('org-create-wrap')).toBeHidden();
+    await expect(page.getByTestId('org-select').locator('option[value="__create__"]')).toHaveCount(
+      1,
+    );
+  });
+});
+
 
 
 
