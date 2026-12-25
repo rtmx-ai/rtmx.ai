@@ -1,6 +1,7 @@
 # REQ-SITE-130: Individual Without Personal-Org Auto-Create
 
 ## Status: COMPLETE
+## Completed: 2026-12-25
 
 ## Metadata
 - **Category**: WEBSITE
@@ -19,9 +20,17 @@ Checkout. SITE-125 personal-org behavior is superseded.
 
 ## Acceptance Criteria
 
-1. [ ] No `ensurePersonalOrg` / Personal-named org create on Individual.
-2. [ ] Individual does not default to Team Checkout quantity 1.
-3. [ ] Playwright: entering Individual does not POST personal org.
+1. [x] No `ensurePersonalOrg` / Personal-named org create on Individual.
+      Evidence: Playwright `SITE-130 AC1 Individual does not create a Personal-named org`.
+2. [x] Individual does not default to Team Checkout quantity 1.
+      Evidence: Playwright `SITE-130 AC2 Individual does not default to Team Checkout quantity 1`.
+3. [x] Playwright: entering Individual does not POST personal org.
+      Evidence: Playwright `SITE-130 AC3 entering Individual does not POST a personal org`.
+
+## Test Strategy
+
+- `tests/e2e/checkout.spec.ts` (`no personal org (SITE-130)`)
+- `tests/test_website.py::test_no_personal_org`
 
 ## Effort Estimate
 

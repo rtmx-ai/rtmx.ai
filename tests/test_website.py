@@ -779,6 +779,32 @@ def test_self_hosted_tab() -> None:
     assert "SITE-126 AC3 Pricing Self-managed license reaches the Self-hosted tab" in spec
 
 
+@pytest.mark.req("REQ-SITE-130")
+@pytest.mark.technique_nominal
+def test_no_personal_org() -> None:
+    """Individual Checkout does not mint a personal org or start Team quantity-1."""
+    checkout = (ROOT / "src" / "pages" / "checkout.astro").read_text()
+    assert "ensurePersonalOrg" not in checkout
+    assert "SITE-130: account-only — no personal-org mint, no Team org chrome." in checkout
+    assert "not a seat pack, not a personal org purchase" in checkout
+    assert "Continue with your RTMX account" in checkout
+
+    live_checkout = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/checkout/?tab=individual"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="checkout-panel-individual"' in live_checkout
+    assert "not a seat pack, not a personal org purchase" in live_checkout
+    assert "ensurePersonalOrg" not in live_checkout
+
+    spec = (ROOT / "tests" / "e2e" / "checkout.spec.ts").read_text()
+    assert "no personal org (SITE-130)" in spec
+    assert "SITE-130 AC1 Individual does not create a Personal-named org" in spec
+    assert "SITE-130 AC2 Individual does not default to Team Checkout quantity 1" in spec
+    assert "SITE-130 AC3 entering Individual does not POST a personal org" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():
