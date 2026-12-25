@@ -1014,6 +1014,66 @@ def test_keyboard_navigation() -> None:
     assert "Skip to content" in live
 
 
+def _inventory_commands(markdown: str) -> list[str]:
+    commands: list[str] = []
+    in_inventory = False
+    for line in markdown.splitlines():
+        if line.startswith("## Complete command inventory"):
+            in_inventory = True
+            continue
+        if in_inventory and line.startswith("## "):
+            break
+        if in_inventory and line.startswith("| `rtmx "):
+            commands.append(line.split("`")[1].removeprefix("rtmx "))
+    return commands
+
+
+def _sibling_cli_commands() -> list[str] | None:
+    sibling = ROOT.parent / "rtmx"
+    if not (sibling / "go.mod").exists():
+        return None
+    help_out = subprocess.check_output(
+        ["go", "run", "./cmd/rtmx", "--help"],
+        cwd=sibling,
+        text=True,
+        timeout=180,
+    )
+    commands: list[str] = []
+    in_cmds = False
+    for line in help_out.splitlines():
+        if line.startswith("Available Commands:"):
+            in_cmds = True
+            continue
+        if in_cmds:
+            if line.startswith("Flags:"):
+                break
+            if line.strip():
+                commands.append(line.split()[0])
+    return commands
+
+
+@pytest.mark.req("REQ-SITE-002")
+@pytest.mark.technique_nominal
+def test_cli_docs() -> None:
+    """CLI reference documents every current top-level rtmx command."""
+    cli_ref = (ROOT / "src" / "content" / "docs" / "docs" / "guides" / "cli-reference.md").read_text()
+    assert "## Complete command inventory" in cli_ref
+    assert "lists every current top-level command" in cli_ref
+    documented = _inventory_commands(cli_ref)
+    assert len(documented) > 17
+    assert len(documented) == len(set(documented))
+
+    sibling_commands = _sibling_cli_commands()
+    if sibling_commands is not None:
+        assert documented == sibling_commands
+
+    spec = (ROOT / "tests" / "e2e" / "cli_docs.spec.ts").read_text()
+    assert "SITE-002 AC1 CLI reference documents every current top-level command" in spec
+    for command in documented:
+        assert f"`rtmx {command}`" in cli_ref
+        assert f"'{command}'" in spec
+
+
 @pytest.mark.req("REQ-SITE-016")
 @pytest.mark.technique_nominal
 def test_blog_cadence() -> None:
