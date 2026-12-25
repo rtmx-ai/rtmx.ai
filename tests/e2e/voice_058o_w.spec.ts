@@ -28,10 +28,21 @@ test.describe('Site voice P2 (SITE-173–181)', () => {
 
   test('footer Contact sales goes to /contact (SITE-176)', async ({ page }) => {
     await page.goto('/pricing');
-    await expect(page.getByTestId('footer-contact-sales')).toHaveAttribute(
-      'href',
-      '/contact',
-    );
+    const product = page.getByTestId('footer-contact-sales');
+    await expect(product).toHaveAttribute('href', '/contact');
+    await expect(product).toHaveText('Contact sales');
+    await expect(page.locator('footer a[href^="mailto:sales@"]')).toHaveCount(0);
+
+    await page.goto('/security');
+    const security = page.locator('.security-footer a[href="/contact"]');
+    await expect(security).toHaveText('Contact sales');
+    await expect(page.locator('.security-footer')).not.toContainText('sales@');
+
+    await page.goto('/enterprise');
+    const enterprise = page.locator('.enterprise-footer a[href="/contact"]');
+    await expect(enterprise).toHaveText('Contact sales');
+    await expect(page.locator('.enterprise-footer')).not.toContainText('sales@');
+    await expect(page.getByTestId('footer-contact-sales')).toHaveText('Contact sales');
   });
 
   test('security Sigstore claim is soft (SITE-177)', async ({ page }) => {
