@@ -1965,6 +1965,84 @@ test.describe('SITE-125 individual path', () => {
   });
 });
 
+test.describe('SITE-126 self-hosted tab', () => {
+  test('SITE-126 AC1 Self-hosted tab embeds issue and download chrome', async ({
+    page,
+  }) => {
+    await page.goto('/checkout?tab=self-hosted');
+    await expect(page.getByTestId('checkout-panel-self-hosted')).toBeVisible();
+    await expect(page.getByTestId('checkout-tab-self-hosted')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.locator('#license-server-url')).toBeVisible();
+    await expect(page.locator('#license-server-url')).toBeEditable();
+    await expect(page.locator('#license-org-ref')).toBeVisible();
+    await expect(page.locator('#license-api-key')).toBeVisible();
+    await expect(page.locator('#license-tier')).toBeVisible();
+    await expect(page.getByTestId('checkout-cta')).toHaveText('Issue and download license');
+  });
+
+  test('SITE-126 AC2 /license redirects to the Self-hosted tab', async ({ page }) => {
+    await page.goto('/license');
+    await expect(page).toHaveURL(/\/checkout\?tab=self-hosted/);
+    await expect(page.getByTestId('checkout-panel-self-hosted')).toBeVisible();
+    await expect(page.getByTestId('checkout-tab-self-hosted')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  test('SITE-126 AC3 Pricing Self-managed license reaches the Self-hosted tab', async ({
+    page,
+  }) => {
+    await page.goto('/pricing');
+    const teamCard = page.locator('.pricing-card', { hasText: 'Team' }).first();
+    await expect(teamCard.getByRole('link', { name: 'Self-managed license' })).toHaveAttribute(
+      'href',
+      '/checkout?tab=self-hosted',
+    );
+    await teamCard.getByRole('link', { name: 'Self-managed license' }).click();
+    await expect(page).toHaveURL(/\/checkout\?tab=self-hosted/);
+    await expect(page.getByTestId('checkout-panel-self-hosted')).toBeVisible();
+    await expect(page.getByTestId('checkout-cta')).toHaveText('Issue and download license');
+  });
+
+  test('self-hosted tab (SITE-126)', async ({ page }) => {
+    await page.goto('/checkout?tab=self-hosted');
+    await expect(page.getByTestId('checkout-panel-self-hosted')).toBeVisible();
+    await expect(page.locator('#license-server-url')).toBeVisible();
+    await expect(page.locator('#license-org-ref')).toBeVisible();
+    await expect(page.locator('#license-api-key')).toBeVisible();
+    await expect(page.getByTestId('checkout-cta')).toHaveText('Issue and download license');
+
+    await page.route('**/licenses/acme', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ org_id: 'acme', tier: 'team', state: 'active' }),
+      });
+    });
+    await page.route('**/licenses/acme/download', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ payload: 'cGF5bG9hZA', signature: 'c2ln', key_id: 'k1' }),
+      });
+    });
+    await page.locator('#license-server-url').fill('https://sync.example.com');
+    await page.locator('#license-org-ref').fill('acme');
+    await page.locator('#license-api-key').fill('rtmx_ad_testkey');
+    const download = page.waitForEvent('download');
+    await page.getByTestId('checkout-cta').click();
+    expect((await download).suggestedFilename()).toBe('license.json');
+
+    await page.goto('/license');
+    await expect(page).toHaveURL(/\/checkout\?tab=self-hosted/);
+    await expect(page.getByTestId('checkout-panel-self-hosted')).toBeVisible();
+  });
+});
+
 
 
 

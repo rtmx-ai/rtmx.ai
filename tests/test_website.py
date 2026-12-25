@@ -736,6 +736,49 @@ def test_individual_path() -> None:
     assert "SITE-125 AC3 Individual does not start Team quantity-1 Checkout" in spec
 
 
+@pytest.mark.req("REQ-SITE-126")
+@pytest.mark.technique_nominal
+def test_self_hosted_tab() -> None:
+    """Self-hosted license issue/download lives on /checkout; /license redirects."""
+    checkout = (ROOT / "src" / "pages" / "checkout.astro").read_text()
+    assert 'data-testid="checkout-tab-self-hosted"' in checkout
+    assert 'data-testid="checkout-panel-self-hosted"' in checkout
+    assert 'id="license-server-url"' in checkout
+    assert 'id="license-org-ref"' in checkout
+    assert 'id="license-api-key"' in checkout
+    assert "Issue and download license" in checkout
+
+    license_page = (ROOT / "src" / "pages" / "license.astro").read_text()
+    assert "Astro.redirect('/checkout?tab=self-hosted')" in license_page
+
+    pricing = (ROOT / "src" / "pages" / "pricing.astro").read_text()
+    assert "Self-managed license" in pricing
+    assert "/checkout?tab=self-hosted" in pricing
+
+    live_checkout = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/checkout/?tab=self-hosted"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="checkout-panel-self-hosted"' in live_checkout
+    assert 'id="license-server-url"' in live_checkout
+    assert 'id="license-org-ref"' in live_checkout
+    assert 'id="license-api-key"' in live_checkout
+
+    live_license = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/license/"],
+        text=True,
+        timeout=30,
+    )
+    assert "/checkout?tab=self-hosted" in live_license
+
+    spec = (ROOT / "tests" / "e2e" / "checkout.spec.ts").read_text()
+    assert "self-hosted tab (SITE-126)" in spec
+    assert "SITE-126 AC1 Self-hosted tab embeds issue and download chrome" in spec
+    assert "SITE-126 AC2 /license redirects to the Self-hosted tab" in spec
+    assert "SITE-126 AC3 Pricing Self-managed license reaches the Self-hosted tab" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():
