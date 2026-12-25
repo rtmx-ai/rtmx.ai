@@ -857,6 +857,32 @@ def test_no_personal_org() -> None:
     assert "SITE-130 AC3 entering Individual does not POST a personal org" in spec
 
 
+@pytest.mark.req("REQ-SITE-131")
+@pytest.mark.technique_nominal
+def test_public_affiliate() -> None:
+    """Free Individual affiliates with public orgs and refuses private targets."""
+    checkout = (ROOT / "src" / "pages" / "checkout.astro").read_text()
+    assert 'data-testid="individual-public-panel"' in checkout
+    assert 'data-testid="individual-public-org"' in checkout
+    assert "Only <strong>public</strong> orgs appear here" in checkout
+    assert "Free Individual only works with public organizations. Use Team for private." in checkout
+    assert "(o.visibility || 'private') === 'public'" in checkout
+
+    live_checkout = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/checkout/?tab=individual"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="individual-public-panel"' in live_checkout
+    assert 'data-testid="individual-public-org"' in live_checkout
+    assert "Only <strong>public</strong> orgs appear here" in live_checkout
+
+    spec = (ROOT / "tests" / "e2e" / "checkout.spec.ts").read_text()
+    assert "public affiliate (SITE-131)" in spec
+    assert "SITE-131 AC1 Individual shows public org select" in spec
+    assert "SITE-131 AC2 private org targets rejected for free Individual" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for raw in text.splitlines():

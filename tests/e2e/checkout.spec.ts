@@ -492,6 +492,107 @@ test.describe('hosted checkout page', () => {
     await expect(page.locator('#checkout-message')).toContainText(/public organizations|Team for private/i);
   });
 
+  async function stubSignedInIndividualAffiliate(page: Page) {
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'rtmx.session',
+        JSON.stringify({ token: 'test-session-token', email: 'buyer@example.com' }),
+      );
+    });
+    await page.route('**/orgs', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            organizations: [
+              { id: 'p1', name: 'OSS Lab', slug: 'oss-lab', visibility: 'public' },
+              { id: 'v1', name: 'Secret Co', slug: 'secret-co', visibility: 'private' },
+            ],
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+  }
+
+  test('SITE-131 AC1 Individual shows public org select', async ({ page }) => {
+    await stubSignedInIndividualAffiliate(page);
+    await page.goto('/checkout?tab=individual');
+    await expect(page.getByTestId('individual-public-panel')).toBeVisible();
+    const select = page.getByTestId('individual-public-org');
+    await expect(select).toBeVisible();
+    await expect(select.locator('option[value="oss-lab"]')).toHaveCount(1);
+    await expect(page.getByTestId('individual-public-help')).toContainText(
+      /Only public orgs appear here/i,
+    );
+  });
+
+  test('SITE-131 AC2 private org targets rejected for free Individual', async ({
+    page,
+  }) => {
+    await stubSignedInIndividualAffiliate(page);
+    let checkoutCalled = false;
+    await page.route('**/billing/checkout', async (route) => {
+      checkoutCalled = true;
+      await route.abort();
+    });
+
+    await page.goto('/checkout?tab=individual');
+    const select = page.getByTestId('individual-public-org');
+    await expect(select.locator('option[value="oss-lab"]')).toHaveCount(1);
+    await expect(select.locator('option[value="secret-co"]')).toHaveCount(0);
+
+    await page.evaluate(() => {
+      const el = document.getElementById('individual-public-org') as HTMLSelectElement;
+      const opt = document.createElement('option');
+      opt.value = 'secret-co';
+      opt.textContent = 'Secret Co (secret-co)';
+      el.appendChild(opt);
+      el.value = 'secret-co';
+    });
+    await page.getByTestId('checkout-cta').click();
+    await expect(page.locator('#checkout-message')).toContainText(
+      /public organizations|Team for private/i,
+    );
+    expect(checkoutCalled).toBe(false);
+  });
+
+  test('public affiliate (SITE-131)', async ({ page }) => {
+    await stubSignedInIndividualAffiliate(page);
+    let checkoutCalled = false;
+    await page.route('**/billing/checkout', async (route) => {
+      checkoutCalled = true;
+      await route.abort();
+    });
+
+    await page.goto('/checkout?tab=individual');
+    await expect(page.getByTestId('individual-public-panel')).toBeVisible();
+    const select = page.getByTestId('individual-public-org');
+    await expect(select.locator('option[value="oss-lab"]')).toHaveCount(1);
+    await expect(select.locator('option[value="secret-co"]')).toHaveCount(0);
+
+    await select.selectOption('oss-lab');
+    await page.getByTestId('checkout-cta').click();
+    await expect(page.locator('#checkout-message')).toContainText(/public org oss-lab/i);
+    expect(checkoutCalled).toBe(false);
+
+    await page.evaluate(() => {
+      const el = document.getElementById('individual-public-org') as HTMLSelectElement;
+      const opt = document.createElement('option');
+      opt.value = 'secret-co';
+      opt.textContent = 'Secret Co (secret-co)';
+      el.appendChild(opt);
+      el.value = 'secret-co';
+    });
+    await page.getByTestId('checkout-cta').click();
+    await expect(page.locator('#checkout-message')).toContainText(
+      /public organizations|Team for private/i,
+    );
+    expect(checkoutCalled).toBe(false);
+  });
+
   test('SITE-126: Self-hosted tab has download chrome; /license redirects', async ({ page }) => {
     await page.goto('/checkout?tab=self-hosted');
     await expect(page.getByTestId('checkout-panel-self-hosted')).toBeVisible();
