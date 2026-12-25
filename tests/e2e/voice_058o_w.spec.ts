@@ -55,8 +55,16 @@ test.describe('Site voice P2 (SITE-173–181)', () => {
 
   test('security Sigstore claim is soft (SITE-177)', async ({ page }) => {
     await page.goto('/security');
-    const body = await page.getByTestId('security-page').innerText();
+    const pageRoot = page.getByTestId('security-page');
+    await expect(pageRoot).toBeVisible();
+    const body = await pageRoot.innerText();
     expect(body).not.toMatch(/All releases are signed with Sigstore/i);
-    expect(body).toMatch(/Sigstore/i);
+    expect(body).toMatch(
+      /Release artifacts are signed with Sigstore where the release pipeline enables it/i,
+    );
+
+    await page.goto('/');
+    const home = await page.locator('body').innerText();
+    expect(home).not.toMatch(/All releases are signed with Sigstore/i);
   });
 });
