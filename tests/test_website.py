@@ -394,6 +394,46 @@ def test_customer_billing_manage_home() -> None:
     assert "SITE-145 AC6 Playwright covers the signed-in billing home" in spec
 
 
+@pytest.mark.req("REQ-SITE-146")
+@pytest.mark.technique_nominal
+def test_muted_billing_ctas() -> None:
+    """Billing manage shows muted Upgrade to Team and self-managed CTAs."""
+    manage = (ROOT / "src" / "pages" / "billing" / "manage.astro").read_text()
+    assert 'data-testid="billing-muted-ctas"' in manage
+    assert 'data-testid="upgrade-team-cta"' in manage
+    assert "Upgrade to Team" in manage
+    assert 'data-testid="self-host-cta"' in manage
+    assert "Self-managed license" in manage
+    assert 'class="muted-cta"' in manage
+    assert 'href="/checkout?tab=team"' in manage
+    assert 'href="/checkout?tab=self-hosted"' in manage
+    assert "upgradeCta.hidden = !!summary.team_active" in manage
+    assert 'class="submit-button"' not in manage.split('data-testid="billing-muted-ctas"', 1)[1].split(
+        "billing-advanced", 1
+    )[0]
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/billing/manage/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="billing-muted-ctas"' in live
+    assert 'data-testid="upgrade-team-cta"' in live
+    assert "Upgrade to Team" in live
+    assert 'data-testid="self-host-cta"' in live
+    assert "Self-managed license" in live
+    assert 'class="muted-cta"' in live
+    assert "/checkout?tab=self-hosted" in live
+    assert "upgradeCta.hidden = !!summary.team_active" in live
+
+    spec = (ROOT / "tests" / "e2e" / "billing.spec.ts").read_text()
+    assert "muted billing CTAs (SITE-146)" in spec
+    assert "SITE-146 AC1 Upgrade CTA is visible for free public_org and non-Team viewers" in spec
+    assert "SITE-146 AC2 Upgrade CTA is hidden when the selected org is Team-active" in spec
+    assert "SITE-146 AC3 self-host CTA stays visible and muted on Team and free paths" in spec
+    assert "SITE-146 AC4 neither CTA uses primary-button styling above the plan card" in spec
+
+
 @pytest.mark.req("REQ-SITE-107")
 @pytest.mark.technique_nominal
 def test_checkout_success_cancel() -> None:
