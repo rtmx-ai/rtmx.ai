@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fetchPublic } from './github_fetch';
 import { PUBLIC_RTMX_README_URL, resolveRtmxRoot } from './rtmx_root';
 
 const HOMEBREW_FORMULA_URL =
@@ -20,7 +21,7 @@ function homebrewPlatformSuffix(): string {
 }
 
 async function readHomebrewFormula(): Promise<string> {
-  const res = await fetch(HOMEBREW_FORMULA_URL);
+  const res = await fetchPublic(HOMEBREW_FORMULA_URL);
   expect(res.ok, `homebrew formula ${res.status}`).toBeTruthy();
   return await res.text();
 }
@@ -46,7 +47,7 @@ async function downloadHomebrewTarball(): Promise<{
   archive: string;
 }> {
   const artifact = formulaReleaseArtifact(await readHomebrewFormula());
-  const res = await fetch(artifact.url, { redirect: 'follow' });
+  const res = await fetchPublic(artifact.url, { redirect: 'follow' });
   expect(res.ok, `download ${artifact.url} ${res.status}`).toBeTruthy();
   const bytes = Buffer.from(await res.arrayBuffer());
   const digest = createHash('sha256').update(bytes).digest('hex');
@@ -112,7 +113,7 @@ async function readCanonicalRtmxReadme(): Promise<string> {
   if (fs.existsSync(sibling)) {
     return fs.readFileSync(sibling, 'utf8');
   }
-  const res = await fetch(PUBLIC_RTMX_README_URL);
+  const res = await fetchPublic(PUBLIC_RTMX_README_URL);
   expect(res.ok, `public rtmx README ${res.status}`).toBeTruthy();
   return await res.text();
 }
@@ -161,7 +162,7 @@ test('Homebrew formula publishes a platform release tarball (SITE-029d)', async 
   expect(artifact.url).toMatch(
     /^https:\/\/github\.com\/rtmx-ai\/rtmx\/releases\/download\/v\d+\.\d+\.\d+\/rtmx_\d+\.\d+\.\d+_(darwin|linux)_(amd64|arm64)\.tar\.gz$/,
   );
-  const head = await fetch(artifact.url, { method: 'HEAD', redirect: 'follow' });
+  const head = await fetchPublic(artifact.url, { method: 'HEAD', redirect: 'follow' });
   expect(head.ok, `release tarball ${head.status} ${artifact.url}`).toBeTruthy();
 });
 
@@ -193,7 +194,7 @@ test('brew install rtmx-ai/tap/rtmx works on a clean machine (SITE-029d)', async
 });
 
 async function latestReleaseTag(): Promise<string> {
-  const res = await fetch('https://github.com/rtmx-ai/rtmx/releases/latest', {
+  const res = await fetchPublic('https://github.com/rtmx-ai/rtmx/releases/latest', {
     redirect: 'follow',
   });
   expect(res.ok, `latest release ${res.status}`).toBeTruthy();
@@ -275,7 +276,7 @@ const LAUNCH_MEDIA_ASSETS = [
 test('Launch media assets are committed on public rtmx main (SITE-029h)', async () => {
   for (const name of LAUNCH_MEDIA_ASSETS) {
     const url = `${PUBLIC_RTMX_ASSET_BASE}/${name}`;
-    const res = await fetch(url);
+    const res = await fetchPublic(url);
     expect(res.ok, `committed asset ${name} ${res.status}`).toBeTruthy();
     const bytes = Buffer.from(await res.arrayBuffer());
     expect(bytes.length, `${name} size`).toBeGreaterThan(5_000);
@@ -299,7 +300,7 @@ function imageDimensions(name: string, bytes: Buffer): { width: number; height: 
 
 test('Launch media assets decode as images with nonzero dimensions (SITE-029h)', async () => {
   for (const name of LAUNCH_MEDIA_ASSETS) {
-    const res = await fetch(`${PUBLIC_RTMX_ASSET_BASE}/${name}`);
+    const res = await fetchPublic(`${PUBLIC_RTMX_ASSET_BASE}/${name}`);
     expect(res.ok, `renderable asset ${name} ${res.status}`).toBeTruthy();
     const contentType = res.headers.get('content-type') ?? '';
     expect(contentType, `${name} content-type`).toMatch(name.endsWith('.gif') ? /image\/gif/ : /image\/png/);
@@ -330,7 +331,7 @@ async function renderedGifWidth(page: Page, file: string): Promise<number> {
 }
 
 async function githubReadmeHtml(): Promise<string> {
-  const res = await fetch('https://github.com/rtmx-ai/rtmx', {
+  const res = await fetchPublic('https://github.com/rtmx-ai/rtmx', {
     headers: { 'user-agent': 'rtmx-site-launch-check' },
   });
   expect(res.ok, `GitHub README ${res.status}`).toBeTruthy();
@@ -350,7 +351,7 @@ test('GitHub README renders the launch GIFs (SITE-029h)', async ({ page }) => {
 test('All media assets committed and rendering (SITE-029h)', async ({ page }) => {
   test.setTimeout(60_000);
   for (const name of LAUNCH_MEDIA_ASSETS) {
-    const res = await fetch(`${PUBLIC_RTMX_ASSET_BASE}/${name}`);
+    const res = await fetchPublic(`${PUBLIC_RTMX_ASSET_BASE}/${name}`);
     expect(res.ok, `committed asset ${name} ${res.status}`).toBeTruthy();
     const bytes = Buffer.from(await res.arrayBuffer());
     const { width, height } = imageDimensions(name, bytes);
