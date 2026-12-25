@@ -971,7 +971,37 @@ def test_microsoft_control() -> None:
     assert "SITE-120 AC4 Playwright covers presence when providers mock includes microsoft" in spec
 
 
+@pytest.mark.req("REQ-SITE-133")
+@pytest.mark.technique_nominal
+def test_adoption_recommendations() -> None:
+    """Account recommends seeded Sync adoption entries and Join affiliates."""
+    account = (ROOT / "src" / "pages" / "account.astro").read_text()
+    assert 'data-testid="adoption-recommendations"' in account
+    assert 'data-testid="adoption-list"' in account
+    assert "server + '/adoption'" in account
+    assert "adopt-join-" in account
+    assert "/orgs/' + encodeURIComponent(orgSlug) + '/join'" in account
+    assert "rtmx-ai/rtmx" in account
+
+    live_account = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/account/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="adoption-recommendations"' in live_account
+    assert 'data-testid="adoption-list"' in live_account
+    assert "rtmx-ai/rtmx" in live_account
+
+    spec = (ROOT / "tests" / "e2e" / "account.spec.ts").read_text()
+    assert "adoption recommendations (SITE-133)" in spec
+    assert "SITE-133 AC1 recommendations panel fetches the adoption registry" in spec
+    assert "SITE-133 AC2 seeded github.com/rtmx-ai/rtmx entry is visible" in spec
+    assert "SITE-133 AC3 Join CTA affiliates to rtmx-ai public org when not a member" in spec
+    assert "SITE-133 AC4 Playwright covers adoption recommendations and Join CTA" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
+
 
     headers: dict[str, str] = {}
     for raw in text.splitlines():

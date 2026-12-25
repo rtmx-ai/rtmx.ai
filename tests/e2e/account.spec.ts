@@ -10,6 +10,112 @@ async function selectAccountTab(page: Page, tab: string) {
   await expect(page.locator(`#panel-${tab}`)).toBeVisible();
 }
 
+async function stubSignedInAdoption133(
+  page: Page,
+  options: {
+    memberships?: { id: string; name: string; slug: string; visibility: string }[];
+    onJoin?: () => void;
+  } = {},
+) {
+  let memberships = options.memberships ?? [];
+  const adoptionUrls: string[] = [];
+  await page.route('**/auth/me', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'u1',
+        email: 'buyer@example.com',
+        display_name: 'Buyer',
+        tier: 'free',
+      }),
+    });
+  });
+  await page.route('**/orgs/rtmx-ai/join', async (route) => {
+    options.onJoin?.();
+    memberships = [
+      { id: 'p1', name: 'rtmx-ai', slug: 'rtmx-ai', visibility: 'public' },
+    ];
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'p1',
+        name: 'rtmx-ai',
+        slug: 'rtmx-ai',
+        visibility: 'public',
+        role: 'member',
+      }),
+    });
+  });
+  await page.route('**/orgs', async (route) => {
+    if (route.request().url().includes('/join') || route.request().url().includes('/auth/github')) {
+      await route.fallback();
+      return;
+    }
+    if (route.request().method() === 'GET') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ organizations: memberships }),
+      });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.route('**/adoption', async (route) => {
+    adoptionUrls.push(route.request().url());
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        schema_version: 'adoption-v1',
+        entries: [
+          {
+            external_ref: 'github.com/rtmx-ai/rtmx',
+            provider: 'github',
+            org_slug: 'rtmx-ai',
+            room: 'main',
+            visibility: 'public',
+            last_seen_at: '2026-10-18T00:00:00Z',
+            source: 'seed',
+          },
+        ],
+      }),
+    });
+  });
+  await page.route(/\/auth\/github\/orgs$/, async (route) => {
+    if (route.request().url().includes('/affiliate')) {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ orgs: [] }),
+    });
+  });
+  await page.route('**/connections', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ connections: [] }),
+    });
+  });
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      'rtmx.session',
+      JSON.stringify({
+        token: 'test-session',
+        email: 'buyer@example.com',
+        display_name: 'Buyer',
+        user_id: 'u1',
+      }),
+    );
+  });
+  return { adoptionUrls };
+}
+
 test.describe('account page', () => {
   test('unauthenticated visitors redirect to login', async ({ page }) => {
     await page.goto('/account');
@@ -689,6 +795,66 @@ test.describe('account page', () => {
     await page.getByTestId('adopt-join-rtmx-ai').click();
     await expect(page.locator('#adoption-message')).toContainText(/joined public org rtmx-ai/i);
 
+    await expect(page.getByTestId('org-membership-list')).toContainText('rtmx-ai');
+  });
+
+  test('SITE-133 AC1 recommendations panel fetches the adoption registry', async ({ page }) => {
+    const { adoptionUrls } = await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    await expect(page.getByTestId('adoption-recommendations')).toBeVisible();
+    await expect.poll(() => adoptionUrls.length).toBeGreaterThan(0);
+    expect(adoptionUrls[0]).toMatch(/\/adoption/);
+  });
+
+  test('SITE-133 AC2 seeded github.com/rtmx-ai/rtmx entry is visible', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    await expect(page.getByTestId('adoption-list')).toContainText('github.com/rtmx-ai/rtmx');
+    await expect(page.getByTestId('adoption-list')).toContainText('org rtmx-ai');
+  });
+
+  test('SITE-133 AC3 Join CTA affiliates to rtmx-ai public org when not a member', async ({ page }) => {
+    let joined = false;
+    await stubSignedInAdoption133(page, {
+      onJoin: () => {
+        joined = true;
+      },
+    });
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    await expect(page.getByTestId('adopt-join-rtmx-ai')).toBeVisible();
+    await page.getByTestId('adopt-join-rtmx-ai').click();
+    await expect.poll(() => joined).toBe(true);
+    await expect(page.locator('#adoption-message')).toContainText(/joined public org rtmx-ai/i);
+    await expect(page.getByTestId('org-membership-list')).toContainText('rtmx-ai');
+    await expect(page.getByTestId('adoption-list')).toContainText('member');
+  });
+
+  test('SITE-133 AC4 Playwright covers adoption recommendations and Join CTA', async ({ page }) => {
+    const { adoptionUrls } = await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    await expect(page.getByTestId('adoption-recommendations')).toBeVisible();
+    await expect.poll(() => adoptionUrls.length).toBeGreaterThan(0);
+    await expect(page.getByTestId('adoption-list')).toContainText('github.com/rtmx-ai/rtmx');
+    await page.getByTestId('adopt-join-rtmx-ai').click();
+    await expect(page.locator('#adoption-message')).toContainText(/joined public org rtmx-ai/i);
+    await expect(page.getByTestId('org-membership-list')).toContainText('rtmx-ai');
+  });
+
+  test('adoption recommendations (SITE-133)', async ({ page }) => {
+    const { adoptionUrls } = await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    await expect(page.getByTestId('adoption-recommendations')).toBeVisible();
+    await expect.poll(() => adoptionUrls.length).toBeGreaterThan(0);
+    expect(adoptionUrls[0]).toMatch(/\/adoption/);
+    await expect(page.getByTestId('adoption-list')).toContainText('github.com/rtmx-ai/rtmx');
+    await expect(page.getByTestId('adopt-join-rtmx-ai')).toBeVisible();
+    await page.getByTestId('adopt-join-rtmx-ai').click();
+    await expect(page.locator('#adoption-message')).toContainText(/joined public org rtmx-ai/i);
     await expect(page.getByTestId('org-membership-list')).toContainText('rtmx-ai');
   });
 
