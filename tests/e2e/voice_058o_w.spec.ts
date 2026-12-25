@@ -21,9 +21,10 @@ test.describe('Site voice P2 (SITE-173–181)', () => {
 
   test('login names RTMX Sync (SITE-175)', async ({ page }) => {
     await page.goto('/login');
-    await expect(page.getByTestId('login-heading')).toHaveText(
-      /Sign in to RTMX Sync/i,
-    );
+    await expect(page).toHaveTitle(/Sign in to RTMX Sync/);
+    const heading = page.getByTestId('login-heading');
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveText('Sign in to RTMX Sync');
   });
 
   test('footer Contact sales goes to /contact (SITE-176)', async ({ page }) => {
