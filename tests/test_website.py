@@ -728,6 +728,34 @@ def test_collapsed_org_ui() -> None:
     assert "SITE-124 AC3 creating an org selects it for Checkout" in spec
 
 
+@pytest.mark.req("REQ-SITE-127")
+@pytest.mark.technique_nominal
+def test_org_visibility_on_create() -> None:
+    """Org create exposes Public/Private visibility, defaulting to Private."""
+    checkout = (ROOT / "src" / "pages" / "checkout.astro").read_text()
+    assert 'data-testid="org-visibility"' in checkout
+    assert 'data-testid="org-visibility-private"' in checkout
+    assert 'data-testid="org-visibility-public"' in checkout
+    assert "free for open-source collaboration" in checkout
+    assert "Team trial or" in checkout
+    assert "visibility: selectedVisibility()" in checkout
+
+    live_checkout = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/checkout/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="org-visibility"' in live_checkout
+    assert 'data-testid="org-visibility-private"' in live_checkout
+    assert "free for open-source collaboration" in live_checkout
+
+    spec = (ROOT / "tests" / "e2e" / "checkout.spec.ts").read_text()
+    assert "visibility on create (SITE-127)" in spec
+    assert "SITE-127 AC1 visibility control defaults to Private" in spec
+    assert "SITE-127 AC2 visibility copy distinguishes public free vs private paid" in spec
+    assert "SITE-127 AC3 create payload sends visibility to sync" in spec
+
+
 @pytest.mark.req("REQ-SITE-125")
 @pytest.mark.technique_nominal
 def test_individual_path() -> None:

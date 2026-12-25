@@ -1,6 +1,7 @@
 # REQ-SITE-127: Public/Private Visibility on Org Create
 
 ## Status: COMPLETE
+## Completed: 2026-12-25
 
 ## Metadata
 - **Category**: WEBSITE
@@ -20,15 +21,24 @@ collaboration on managed Sync; Private as trial/paid.
 
 ## Acceptance Criteria
 
-1. [ ] Visibility control on create (default Private).
-2. [ ] Copy distinguishes public free vs private paid.
-3. [ ] Create payload sends visibility to sync (ONBOARD-008).
-4. [ ] Playwright covers control presence and default.
+1. [x] Visibility control on create (default Private).
+      Evidence: Playwright `SITE-127 AC1 visibility control defaults to Private`.
+2. [x] Copy distinguishes public free vs private paid.
+      Evidence: Playwright `SITE-127 AC2 visibility copy distinguishes public free vs private paid`.
+3. [x] Create payload sends visibility to sync (ONBOARD-008).
+      Evidence: Playwright `SITE-127 AC3 create payload sends visibility to sync`.
+4. [x] Playwright covers control presence and default.
+      Evidence: Playwright `visibility on create (SITE-127)`.
 
 ## Gate
 
-Do not enable Public in production UI until REQ-BILLING-017 / MONO-031f is COMPLETE.
+REQ-BILLING-017 / MONO-031f is COMPLETE, so Public is enabled on org create.
 
 ## Effort Estimate
 
 0.25 weeks
+
+## Test Cases
+
+- Playwright `visibility on create (SITE-127)`
+- `tests/test_website.py::test_org_visibility_on_create`
