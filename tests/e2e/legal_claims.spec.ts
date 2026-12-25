@@ -124,4 +124,70 @@ test.describe('Pricing claims align with Terms (SITE-121)', () => {
     expect(body).toMatch(/Public organizations.*free/i);
     expect(body).toMatch(/Private hosted Sync requires a Team trial or subscription/i);
   });
+
+  test('SITE-128 AC1 Pricing mentions public OSS free collaboration', async ({
+    page,
+  }) => {
+    await page.goto('/pricing');
+    const body = await page.locator('[data-testid="pricing-page"]').innerText();
+    expect(body).toMatch(/Public organizations for open-source collaboration/i);
+    expect(body).toMatch(/free/i);
+    await expect(page.getByTestId('pricing-public-org-faq')).toContainText(
+      /open-source collaboration/i,
+    );
+    await page.goto('/checkout');
+    await expect(page.getByTestId('org-visibility')).toContainText(
+      /free for open-source collaboration/i,
+    );
+  });
+
+  test('SITE-128 AC2 Pricing states private hosted Sync is paid or trial', async ({
+    page,
+  }) => {
+    await page.goto('/pricing');
+    const body = await page.locator('[data-testid="pricing-page"]').innerText();
+    expect(body).toMatch(/Private hosted Sync requires a Team trial or subscription/i);
+    await expect(page.getByTestId('pricing-public-org-faq')).toContainText(
+      /Private hosted Sync still needs\s+a Team trial or paid plan/i,
+    );
+    await page.goto('/checkout');
+    await expect(page.getByTestId('org-visibility')).toContainText(
+      /Team trial or\s+subscription/i,
+    );
+  });
+
+  test('SITE-128 AC3 pricing keeps SITE-121 SLA and E2E limits', async ({
+    page,
+  }) => {
+    await page.goto('/pricing');
+    const body = await page.locator('[data-testid="pricing-page"]').innerText();
+    expect(body).not.toMatch(/server only sees ciphertext/i);
+    expect(body).not.toMatch(/99\.9%\s*SLA guarantee/i);
+    expect(body).toMatch(/TLS in transit/i);
+    expect(body).toMatch(/Custom availability terms via MSA/i);
+    expect(body).toMatch(/Optional client-side end-to-end encryption/i);
+    expect(body).toMatch(/Public organizations.*free/i);
+  });
+
+  test('SITE-128 AC4 public OSS pricing is shipped after BILLING-017', async ({
+    page,
+  }) => {
+    await page.goto('/pricing');
+    await expect(page.locator('.oss-note')).toContainText(
+      /Public organizations for open-source collaboration on managed Sync are\s+free/i,
+    );
+    await expect(page.getByTestId('pricing-public-org-faq')).toBeVisible();
+  });
+
+  test('OSS pricing copy (SITE-128)', async ({ page }) => {
+    await page.goto('/pricing');
+    const body = await page.locator('[data-testid="pricing-page"]').innerText();
+    expect(body).toMatch(/Public organizations.*free/i);
+    expect(body).toMatch(/Private hosted Sync requires a Team trial or subscription/i);
+    await expect(page.getByTestId('pricing-public-org-faq')).toContainText(
+      /without a subscription/i,
+    );
+    expect(body).not.toMatch(/server only sees ciphertext/i);
+    expect(body).not.toMatch(/99\.9%\s*SLA guarantee/i);
+  });
 });

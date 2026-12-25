@@ -911,7 +911,36 @@ def test_multi_org_github_affiliate() -> None:
     assert "SITE-132 AC4 Individual still refuses private org targets" in spec
 
 
+@pytest.mark.req("REQ-SITE-128")
+@pytest.mark.technique_nominal
+def test_oss_pricing_copy() -> None:
+    """Pricing states public OSS Sync is free and private hosted Sync is paid."""
+    pricing = (ROOT / "src" / "pages" / "pricing.astro").read_text()
+    assert "Public organizations for open-source collaboration on managed Sync are" in pricing
+    assert "Private hosted Sync requires a Team trial or subscription." in pricing
+    assert 'data-testid="pricing-public-org-faq"' in pricing
+    assert "99.9% SLA guarantee" not in pricing
+    assert "server only sees ciphertext" not in pricing
+
+    live_pricing = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/pricing/"],
+        text=True,
+        timeout=30,
+    )
+    assert "Public organizations for open-source collaboration on managed Sync are" in live_pricing
+    assert "Private hosted Sync requires a Team trial or subscription" in live_pricing
+    assert 'data-testid="pricing-public-org-faq"' in live_pricing
+
+    spec = (ROOT / "tests" / "e2e" / "legal_claims.spec.ts").read_text()
+    assert "OSS pricing copy (SITE-128)" in spec
+    assert "SITE-128 AC1 Pricing mentions public OSS free collaboration" in spec
+    assert "SITE-128 AC2 Pricing states private hosted Sync is paid or trial" in spec
+    assert "SITE-128 AC3 pricing keeps SITE-121 SLA and E2E limits" in spec
+    assert "SITE-128 AC4 public OSS pricing is shipped after BILLING-017" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
+
     headers: dict[str, str] = {}
     for raw in text.splitlines():
         line = raw.strip()
