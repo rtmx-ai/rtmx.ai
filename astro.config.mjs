@@ -178,7 +178,7 @@ export default defineConfig({
 				{
 					label: 'Product',
 					items: [
-						{ label: 'RTMX Sync', link: '/sync' },
+						{ label: 'Sync', link: '/sync' },
 						{ label: 'Pricing', link: '/pricing' },
 					],
 				},

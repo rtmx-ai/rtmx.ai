@@ -67,4 +67,16 @@ test.describe('Site voice P2 (SITE-173–181)', () => {
     const home = await page.locator('body').innerText();
     expect(home).not.toMatch(/All releases are signed with Sigstore/i);
   });
+
+  test('header and docs sidebar use Sync label (SITE-179)', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('nav-sync')).toHaveText('Sync');
+
+    await page.goto('/docs/');
+    await expect(page.getByTestId('nav-sync')).toHaveText('Sync');
+    const sidebarSync = page.locator('nav.sidebar a[href="/sync"], nav.sidebar a[href="/sync/"]').first();
+    await expect(sidebarSync).toBeVisible();
+    await expect(sidebarSync).toHaveText('Sync');
+    await expect(page.locator('nav.sidebar')).not.toContainText('RTMX Sync');
+  });
 });
