@@ -169,6 +169,77 @@ test.describe('OAuth login chrome', () => {
     await expect(page.locator('[data-provider="google"]')).toBeHidden();
   });
 
+  test('SITE-120 AC1 Microsoft control uses official mark and Continue with Microsoft', async ({
+    page,
+  }) => {
+    await mockProviders(page, ['github', 'microsoft']);
+    await page.goto('/login');
+    const microsoft = page.locator('[data-provider="microsoft"]');
+    await expect(microsoft).toBeVisible();
+    await expect(microsoft.locator('[data-mark="microsoft"]')).toBeVisible();
+    await expect(microsoft).toContainText('Continue with Microsoft');
+    const fills = await microsoft.locator('svg[data-mark="microsoft"] path').evaluateAll((paths) =>
+      paths.map((path) => path.getAttribute('fill')),
+    );
+    expect(fills).toEqual(['#f35325', '#81bc06', '#05a6f0', '#ffba08']);
+  });
+
+  test('SITE-120 AC2 Microsoft control is absent when microsoft is not listed', async ({
+    page,
+  }) => {
+    await mockProviders(page, ['github', 'google']);
+    await page.goto('/login');
+    await expect(page.getByRole('button', { name: /Continue with GitHub/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Continue with Google/i })).toBeVisible();
+    await expect(page.locator('[data-provider="microsoft"]')).toBeHidden();
+    await expect(page.getByRole('button', { name: /Continue with Microsoft/i })).toHaveCount(0);
+  });
+
+  test('SITE-120 AC3 click starts OAuth via startOAuth microsoft', async ({ page }) => {
+    const loginUrls: string[] = [];
+    await mockProviders(page, ['github', 'microsoft']);
+    await page.route('**/auth/login/microsoft**', async (route) => {
+      loginUrls.push(route.request().url());
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          authorization_url:
+            'https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=test&state=ms',
+          state: 'ms',
+          provider: 'microsoft',
+          next: '/checkout',
+        }),
+      });
+    });
+    await page.goto('/login?next=/checkout');
+    await page.getByRole('button', { name: /Continue with Microsoft/i }).click();
+    await page.waitForURL(/login\.microsoftonline\.com/);
+    expect(loginUrls.length).toBeGreaterThan(0);
+    expect(loginUrls[0]).toMatch(/\/auth\/login\/microsoft/);
+  });
+
+  test('SITE-120 AC4 Playwright covers presence when providers mock includes microsoft', async ({
+    page,
+  }) => {
+    await mockProviders(page, ['github', 'microsoft']);
+    await page.goto('/login');
+    await expect(page.locator('[data-provider="microsoft"]')).toBeVisible();
+    await expect(page.locator('[data-provider="microsoft"] [data-mark="microsoft"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Continue with Microsoft/i })).toBeVisible();
+    await expect(page.locator('[data-provider="google"]')).toBeHidden();
+  });
+
+  test('Microsoft control (SITE-120)', async ({ page }) => {
+    await mockProviders(page, ['github', 'microsoft']);
+    await page.goto('/login');
+    const microsoft = page.locator('[data-provider="microsoft"]');
+    await expect(microsoft).toBeVisible();
+    await expect(microsoft.locator('[data-mark="microsoft"]')).toBeVisible();
+    await expect(microsoft).toContainText('Continue with Microsoft');
+    await expect(page.locator('[data-provider="google"]')).toBeHidden();
+  });
+
   test('starts GitHub OAuth against the managed sync host (SITE-102)', async ({ page }) => {
     await mockProviders(page, ['github', 'google']);
     await page.route('**/auth/login/github**', async (route) => {

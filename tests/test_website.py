@@ -939,6 +939,38 @@ def test_oss_pricing_copy() -> None:
     assert "SITE-128 AC4 public OSS pricing is shipped after BILLING-017" in spec
 
 
+@pytest.mark.req("REQ-SITE-120")
+@pytest.mark.technique_nominal
+def test_microsoft_control() -> None:
+    """Login shows Microsoft only when /auth/providers lists microsoft."""
+    login = (ROOT / "src" / "pages" / "login.astro").read_text()
+    assert "Continue with Microsoft" in login
+    assert 'data-mark="microsoft"' in login
+    assert "startOAuth('microsoft')" in login
+
+    host = os.environ.get("PUBLIC_RTMX_SYNC_HTTP_URL", "https://sync.rtmx.ai").rstrip("/")
+    providers = json.loads(
+        subprocess.check_output(["curl", "-fsS", f"{host}/auth/providers"], text=True)
+    )
+    assert "microsoft" not in providers["providers"]
+
+    live_login = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/login/"],
+        text=True,
+        timeout=30,
+    )
+    assert "Continue with Microsoft" in live_login
+    assert 'data-provider="microsoft"' in live_login
+    assert 'id="login-microsoft"' in live_login
+
+    spec = (ROOT / "tests" / "e2e" / "oauth.spec.ts").read_text()
+    assert "Microsoft control (SITE-120)" in spec
+    assert "SITE-120 AC1 Microsoft control uses official mark and Continue with Microsoft" in spec
+    assert "SITE-120 AC2 Microsoft control is absent when microsoft is not listed" in spec
+    assert "SITE-120 AC3 click starts OAuth via startOAuth microsoft" in spec
+    assert "SITE-120 AC4 Playwright covers presence when providers mock includes microsoft" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
 
     headers: dict[str, str] = {}

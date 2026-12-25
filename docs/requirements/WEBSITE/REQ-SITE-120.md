@@ -1,6 +1,7 @@
 # REQ-SITE-120: Microsoft Entra Sign-In Control
 
 ## Status: COMPLETE
+## Completed: 2026-12-25
 
 ## Metadata
 - **Category**: WEBSITE
@@ -21,18 +22,23 @@ official-style Microsoft sign-in control that starts
 ## Acceptance Criteria
 
 1. [x] Microsoft control uses official-style mark + "Continue with Microsoft" (or brand-approved label).
+      Evidence: Playwright `SITE-120 AC1 Microsoft control uses official mark and Continue with Microsoft`.
 2. [x] Control is absent when `microsoft` is not in the providers list.
+      Evidence: Playwright `SITE-120 AC2 Microsoft control is absent when microsoft is not listed`. Live managed `/auth/providers` currently lists github and google only.
 3. [x] Click starts OAuth via existing startOAuth(`microsoft`) path.
+      Evidence: Playwright `SITE-120 AC3 click starts OAuth via startOAuth microsoft`.
 4. [x] Playwright covers presence when providers mock includes `microsoft`.
+      Evidence: Playwright `SITE-120 AC4 Playwright covers presence when providers mock includes microsoft`.
 
 ## Out of Scope
 
 - Server Entra exchange (REQ-ONBOARD-007)
 - SAML / Enterprise SSO UI
 
-## Test Strategy
+## Test Cases
 
-- `tests/e2e/oauth.spec.ts`
+- Playwright `Microsoft control (SITE-120)`
+- `tests/test_website.py::test_microsoft_control`
 
 ## Effort Estimate
 
