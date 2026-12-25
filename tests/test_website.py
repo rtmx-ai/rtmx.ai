@@ -967,6 +967,53 @@ def test_about_page() -> None:
     assert 'href="/about"' in footer
 
 
+@pytest.mark.req("REQ-SITE-008")
+@pytest.mark.technique_nominal
+def test_keyboard_navigation() -> None:
+    """Keyboard focus rings and carousel arrow-key navigation are present."""
+    css = (ROOT / "src" / "styles" / "custom.css").read_text()
+    assert "a:focus-visible" in css
+    assert "button:focus-visible" in css
+    assert "input:focus-visible" in css
+    assert "summary:focus-visible" in css
+    assert "video:focus-visible" in css
+    assert "iframe:focus-visible" in css
+    assert "outline: 2px solid var(--rtmx-emerald)" in css
+    assert ".carousel-container:focus-visible" in css
+    assert ".skip-link:focus" in css
+
+    hero = (ROOT / "src" / "components" / "Hero.astro").read_text()
+    assert '.email-capture-form input[type="email"]:focus-visible' in hero
+    assert "outline: none" not in hero.split('.email-capture-form input[type="email"]')[1].split(".email-capture-form button")[0]
+
+    pricing = (ROOT / "src" / "pages" / "pricing.astro").read_text()
+    assert ".email-input:focus-visible" in pricing
+    assert "outline: none" not in pricing.split(".email-input:focus")[1].split(".submit-button")[0]
+
+    carousel = (ROOT / "src" / "components" / "TerminalCarousel.astro").read_text()
+    assert 'tabindex="0"' in carousel
+    assert "ArrowLeft" in carousel
+    assert "ArrowRight" in carousel
+    assert "use arrow keys to navigate" in carousel
+
+    config = (ROOT / "astro.config.mjs").read_text()
+    assert "Skip to content" in config
+    assert "skip-link" in config
+
+    spec = (ROOT / "tests" / "e2e" / "keyboard.spec.ts").read_text()
+    assert "SITE-008 AC1 focus rings visible on tab" in spec
+    assert "SITE-008 AC1 carousel navigable via arrow keys" in spec
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/"],
+        text=True,
+        timeout=30,
+    )
+    assert "carousel-container" in live
+    assert "ArrowRight" in live
+    assert "Skip to content" in live
+
+
 @pytest.mark.req("REQ-SITE-016")
 @pytest.mark.technique_nominal
 def test_blog_cadence() -> None:

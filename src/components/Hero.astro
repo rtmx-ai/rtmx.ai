@@ -1088,7 +1088,7 @@ import SyncCollabDemo from './SyncCollabDemo.astro';
     margin: 0 auto;
     border: 1px solid #30363d;
     border-radius: 8px;
-    overflow: hidden;
+    overflow: visible;
     background: #010409;
   }
   .product-demo-video {
@@ -1275,7 +1275,6 @@ import SyncCollabDemo from './SyncCollabDemo.astro';
     background: var(--rtmx-bg-card);
     color: var(--rtmx-text);
     font-size: 0.95rem;
-    outline: none;
     transition: border-color 0.2s ease;
   }
 
@@ -1284,6 +1283,12 @@ import SyncCollabDemo from './SyncCollabDemo.astro';
   }
 
   .email-capture-form input[type="email"]:focus {
+    border-color: var(--rtmx-emerald);
+  }
+
+  .email-capture-form input[type="email"]:focus-visible {
+    outline: 2px solid var(--rtmx-emerald);
+    outline-offset: 2px;
     border-color: var(--rtmx-emerald);
   }
 
