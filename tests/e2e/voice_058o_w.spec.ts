@@ -13,10 +13,17 @@ test.describe('Site voice P2 (SITE-173–181)', () => {
 
   test('sync close CTA is plain language (SITE-174)', async ({ page }) => {
     await page.goto('/sync');
-    await expect(page.locator('.sync-close')).toContainText(
-      /Start a trial or pick a plan/i,
+    const close = page.locator('.sync-close');
+    await expect(close).toBeVisible();
+    await expect(close).toContainText(/Start a trial or pick a plan/i);
+    await expect(close).not.toContainText(/thesis does not wait/i);
+    await expect(
+      close.getByRole('link', { name: 'Start 14-day free trial' }),
+    ).toHaveAttribute('href', '/checkout');
+    await expect(close.getByRole('link', { name: 'See plans' })).toHaveAttribute(
+      'href',
+      '/pricing',
     );
-    await expect(page.locator('.sync-close')).not.toContainText(/thesis does not wait/i);
   });
 
   test('login names RTMX Sync (SITE-175)', async ({ page }) => {
