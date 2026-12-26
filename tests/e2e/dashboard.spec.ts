@@ -282,6 +282,66 @@ test.describe('dashboard status overview and backlog (WEB-005 / WEB-006)', () =>
     await expect(page.getByTestId('dashboard-phase-list')).toContainText(/Phase 2/);
   });
 
+  test('WEB-005b AC1 dashboard renders completion percentage and phase breakdown', async ({
+    page,
+  }) => {
+    await stubAuthOrgsRooms(page, []);
+    await stubOverviewBacklog(page, {
+      overview: {
+        total: 3,
+        complete: 1,
+        partial: 1,
+        missing: 1,
+        completion_percent: 33.3,
+        phases: [
+          { phase: '1', total: 2, complete: 1, partial: 1, missing: 0 },
+          { phase: '2', total: 1, complete: 0, partial: 0, missing: 1 },
+        ],
+      },
+      backlog: { total: 3, backlog: [] },
+    });
+    await page.routeWebSocket(/\/sync\//, (ws) => {
+      ws.onMessage(() => {});
+    });
+
+    await seedSession(page);
+    await page.goto('/dashboard');
+    const dashboardUrl = page.url();
+    await expect(page.getByTestId('dashboard-overview')).toBeVisible();
+    await expect(page.getByTestId('dashboard-overview-summary')).toContainText(
+      /1 of 3 complete · 33.3%/,
+    );
+    await expect(page.getByTestId('dashboard-overview-stats')).toBeVisible();
+    await expect(page.locator('#ov-pct')).toHaveText('33.3%');
+    await expect(page.getByTestId('dashboard-phase-list')).toContainText(/Phase 1/);
+    await expect(page.getByTestId('dashboard-phase-list')).toContainText(/Phase 2/);
+    expect(page.url()).toBe(dashboardUrl);
+  });
+
+  test('dashboard status overview WEB-005b', async ({ page }) => {
+    await stubAuthOrgsRooms(page, []);
+    await stubOverviewBacklog(page, {
+      overview: {
+        total: 4,
+        complete: 2,
+        partial: 1,
+        missing: 1,
+        completion_percent: 50,
+        phases: [{ phase: '3', total: 4, complete: 2, partial: 1, missing: 1 }],
+      },
+      backlog: { total: 4, backlog: [] },
+    });
+    await page.routeWebSocket(/\/sync\//, (ws) => {
+      ws.onMessage(() => {});
+    });
+
+    await seedSession(page);
+    await page.goto('/dashboard');
+    await expect(page.getByTestId('dashboard-overview-summary')).toContainText(/2 of 4 complete · 50%/);
+    await expect(page.locator('#ov-pct')).toHaveText('50%');
+    await expect(page.getByTestId('dashboard-phase-list')).toContainText(/Phase 3/);
+  });
+
   test('empty overview shows zeroed summary (WEB-005c)', async ({ page }) => {
     await stubAuthOrgsRooms(page, []);
     await stubOverviewBacklog(page);

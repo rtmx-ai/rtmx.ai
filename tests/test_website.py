@@ -1419,6 +1419,29 @@ def test_community_links() -> None:
     assert "SITE-022 AC2 docs sidebar Community lists Issues and Releases" in spec
 
 
+@pytest.mark.req("REQ-WEB-005b")
+@pytest.mark.technique_nominal
+def test_dashboard_status_overview() -> None:
+    """WEB-005b dashboard UI renders overview percentage and phase breakdown."""
+    page = (ROOT / "src" / "pages" / "dashboard.astro").read_text()
+    assert 'data-testid="dashboard-overview"' in page
+    assert 'data-testid="dashboard-overview-summary"' in page
+    assert 'data-testid="dashboard-phase-list"' in page
+    assert "completion_percent" in page
+    assert "/api/overview" in page
+    spec = (ROOT / "tests" / "e2e" / "dashboard.spec.ts").read_text()
+    assert "WEB-005b AC1 dashboard renders completion percentage and phase breakdown" in spec
+    assert "dashboard status overview WEB-005b" in spec
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/dashboard/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="dashboard-overview"' in live
+    assert 'data-testid="dashboard-phase-list"' in live
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
 
 
