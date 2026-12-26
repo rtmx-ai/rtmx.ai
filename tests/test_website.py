@@ -1293,7 +1293,25 @@ def test_audience_pages() -> None:
     assert "SITE-017 AC3 defense audience page exists" in spec
 
 
+@pytest.mark.req("REQ-SITE-181")
+@pytest.mark.technique_nominal
+def test_docs_title_rewrite() -> None:
+    """SITE-181 tab titles rewrite to RTMX Sync instead of Intent for AI."""
+    cfg = (ROOT / "astro.config.mjs").read_text()
+    assert "Intent for AI" not in cfg
+    assert "RTMX Sync" in cfg
+    assert r"\\bRTMX\\b" in cfg
+    assert r"/\bRTMX\b/" not in cfg
+
+    spec = (ROOT / "tests" / "e2e" / "title_sync.spec.ts").read_text()
+    assert "docs title rewrite (SITE-181)" in spec
+    assert "SITE-181 AC1 docs titles are Sync-aligned" in spec
+    assert "SITE-181 AC2 home title is Sync-aligned" in spec
+    assert "SITE-181 AC3 title rewrite uses word boundaries and omits Intent for AI" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
+
 
 
 

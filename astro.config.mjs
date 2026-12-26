@@ -130,7 +130,7 @@ export default defineConfig({
 						try { localStorage.setItem('starlight-theme', 'dark'); } catch (e) {}
 						// MONO-058w: align tab titles with Sync thesis.
 						if (!document.title.includes('Sync')) {
-							document.title = document.title.replace(/\bRTMX\b/, 'RTMX Sync');
+							document.title = document.title.replace(/\\bRTMX\\b/, 'RTMX Sync');
 						}`,
 				},
 				{
