@@ -144,6 +144,102 @@ test.describe('Pricing page waitlist form', () => {
   });
 });
 
+test.describe('SITE-021 pricing form validation', () => {
+  test('SITE-021 AC1 invalid pricing email shows error and aria-invalid', async ({ page }) => {
+    await page.goto('/pricing');
+    await page.locator('#waitlist-email').fill('not-an-email');
+    await page.locator('#waitlist-submit').click();
+    await expect(page.locator('#email-error')).toContainText(/valid email/i);
+    await expect(page.locator('#waitlist-email')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#waitlist-email')).toHaveAttribute('aria-describedby', 'email-error');
+  });
+
+  test('SITE-021 AC2 valid pricing submit shows loading state', async ({ page }) => {
+    await page.goto('/pricing');
+    await page.evaluate(() => {
+      (window as any).grecaptcha = {
+        ready: (cb: () => void) => cb(),
+        execute: () => Promise.resolve('mock-token'),
+      };
+    });
+    await page.route('**/api/form-submit', async (route) => {
+      await new Promise((r) => setTimeout(r, 500));
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true }),
+      });
+    });
+    await page.locator('#waitlist-email').fill('test@example.com');
+    await page.locator('#waitlist-submit').click();
+    const btn = page.locator('#waitlist-submit');
+    await expect(btn).toBeDisabled();
+    await expect(btn).toHaveClass(/is-loading/);
+    await expect(btn.locator('.button-spinner')).toBeVisible();
+  });
+
+  test('SITE-021 AC3 pricing form shows success and error states', async ({ page }) => {
+    await page.goto('/pricing');
+    await page.evaluate(() => {
+      (window as any).grecaptcha = {
+        ready: (cb: () => void) => cb(),
+        execute: () => Promise.resolve('mock-token'),
+      };
+    });
+    await page.route('**/api/form-submit', async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Submission failed' }),
+      });
+    });
+    await page.locator('#waitlist-email').fill('test@example.com');
+    await page.locator('#waitlist-submit').click();
+    await expect(page.locator('#form-message')).toContainText(/went wrong/i);
+    await expect(page.locator('#form-message')).toHaveClass(/is-error/);
+    await expect(page.locator('#waitlist-form')).toBeVisible();
+
+    await page.unroute('**/api/form-submit');
+    await page.route('**/api/form-submit', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true }),
+      });
+    });
+    await page.locator('#waitlist-submit').click();
+    await expect(page.locator('#form-message')).toContainText(/on the list/i);
+    await expect(page.locator('#form-message')).toHaveClass(/is-success/);
+    await expect(page.locator('#waitlist-form')).not.toBeVisible();
+  });
+
+  test('pricing form validation (SITE-021)', async ({ page }) => {
+    await page.goto('/pricing');
+    await page.locator('#waitlist-submit').click();
+    await expect(page.locator('#email-error')).not.toBeEmpty();
+    await expect(page.locator('#waitlist-email')).toHaveAttribute('aria-invalid', 'true');
+
+    await page.evaluate(() => {
+      (window as any).grecaptcha = {
+        ready: (cb: () => void) => cb(),
+        execute: () => Promise.resolve('mock-token'),
+      };
+    });
+    await page.route('**/api/form-submit', async (route) => {
+      await new Promise((r) => setTimeout(r, 400));
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true }),
+      });
+    });
+    await page.locator('#waitlist-email').fill('test@example.com');
+    await page.locator('#waitlist-submit').click();
+    await expect(page.locator('#waitlist-submit')).toHaveClass(/is-loading/);
+    await expect(page.locator('#form-message')).toContainText(/on the list/i);
+  });
+});
+
 test.describe('Landing page newsletter form', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');

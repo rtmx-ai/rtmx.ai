@@ -1140,6 +1140,37 @@ def test_carousel_accessibility() -> None:
     assert "SITE-020 AC3 dots expose tablist roles and aria-selected" in spec
 
 
+@pytest.mark.req("REQ-SITE-021")
+@pytest.mark.technique_nominal
+def test_form_validation() -> None:
+    """SITE-021 pricing form validates email and shows loading and result states."""
+    pricing = (ROOT / "src" / "pages" / "pricing.astro").read_text()
+    assert 'id="waitlist-form"' in pricing
+    assert 'aria-describedby="email-error"' in pricing
+    assert "aria-invalid" in pricing
+    assert "is-loading" in pricing
+    assert "button-spinner" in pricing
+    assert "forms.rtmx.ai/api/form-submit" in pricing
+    assert "is-success" in pricing
+    assert "is-error" in pricing
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/pricing/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'id="waitlist-form"' in live
+    assert 'id="email-error"' in live
+    assert "aria-describedby" in live
+    assert "button-spinner" in live
+
+    spec = (ROOT / "tests" / "e2e" / "forms.spec.ts").read_text()
+    assert "pricing form validation (SITE-021)" in spec
+    assert "SITE-021 AC1 invalid pricing email shows error and aria-invalid" in spec
+    assert "SITE-021 AC2 valid pricing submit shows loading state" in spec
+    assert "SITE-021 AC3 pricing form shows success and error states" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
 
 

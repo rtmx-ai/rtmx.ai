@@ -1,18 +1,34 @@
-# REQ-SITE-021: Pricing page form shall provide validation feedback and load...
+# REQ-SITE-021: Pricing form validation and submit states
 
-## Status: MISSING
+## Status: COMPLETE
+## Completed: 2026-12-26
 ## Priority: MEDIUM
 ## Phase: 4
 
 ## Description
-Pricing page form shall provide validation feedback and loading and success/error states
+
+Pricing page form shall provide validation feedback and loading and
+success/error states.
+
+The waitlist form posts to `https://forms.rtmx.ai/api/form-submit`. Historical
+notes named Formspree; the current path is the forms worker.
 
 ## Acceptance Criteria
-- [ ] Error messages render on invalid input; button shows loading state on submit
+
+1. [x] Invalid input shows an error message and aria-invalid.
+      Evidence: Playwright `SITE-021 AC1 invalid pricing email shows error and aria-invalid`.
+2. [x] Valid submit shows a loading state on the button.
+      Evidence: Playwright `SITE-021 AC2 valid pricing submit shows loading state`.
+3. [x] Success and error states render after submit.
+      Evidence: Playwright `SITE-021 AC3 pricing form shows success and error states`.
+4. [x] Playwright covers validation, loading, and success.
+      Evidence: Playwright covering title `pricing form validation (SITE-021)`.
+
+## Dependencies
+
+- REQ-SITE-003
 
 ## Test Cases
+
+- Playwright `pricing form validation (SITE-021)`
 - `tests/test_website.py::test_form_validation`
-
-
-## Notes
-Add aria-invalid and aria-describedby; loading spinner on submit; success/error toast messaging
