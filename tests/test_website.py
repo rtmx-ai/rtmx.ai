@@ -1310,6 +1310,36 @@ def test_docs_title_rewrite() -> None:
     assert "SITE-181 AC3 title rewrite uses word boundaries and omits Intent for AI" in spec
 
 
+@pytest.mark.req("REQ-SITE-178")
+@pytest.mark.technique_nominal
+def test_legal_meta_sync() -> None:
+    """SITE-178 Privacy/Terms legal meta names RTMX Sync and related services."""
+    privacy = (ROOT / "src" / "pages" / "privacy.astro").read_text()
+    terms = (ROOT / "src" / "pages" / "terms.astro").read_text()
+    assert "RTMX Sync and related services" in privacy
+    assert "open-source RTMX CLI and hosted Sync" in privacy
+    assert "Requirements Traceability Matrix service" not in privacy
+    assert "RTMX Sync and related services" in terms
+    assert "open-source RTMX CLI and hosted Sync" in terms
+    assert "Requirements Traceability Matrix service" not in terms
+
+    for path, heading in (
+        ("https://rtmx.ai/privacy/", "Privacy Policy"),
+        ("https://rtmx.ai/terms/", "Terms of Service"),
+    ):
+        live = subprocess.check_output(["curl", "-fsSL", path], text=True, timeout=30)
+        assert heading in live
+        assert "RTMX Sync and related services" in live
+        assert "open-source RTMX CLI and hosted Sync" in live
+        assert "Requirements Traceability Matrix service" not in live
+
+    spec = (ROOT / "tests" / "e2e" / "legal_meta.spec.ts").read_text()
+    assert "legal meta Sync naming (SITE-178)" in spec
+    assert "SITE-178 AC1 privacy legal meta names RTMX Sync" in spec
+    assert "SITE-178 AC2 terms legal meta names RTMX Sync" in spec
+    assert "SITE-178 AC3 legal meta omits Requirements Traceability Matrix service" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
 
 
