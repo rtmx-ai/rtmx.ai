@@ -1232,7 +1232,37 @@ def test_roadmap_page() -> None:
     assert "SITE-005 AC3 static baseline remains when live overlay is unconfigured" in spec
 
 
+@pytest.mark.req("REQ-SITE-023")
+@pytest.mark.technique_nominal
+def test_competitive_comparison() -> None:
+    """SITE-023 compare page positions RTMX vs Jira, Linear, and GitHub Projects."""
+    compare = (ROOT / "src" / "content" / "docs" / "docs" / "guides" / "compare.md").read_text()
+    assert "## RTMX vs Jira" in compare
+    assert "## RTMX vs Linear" in compare
+    assert "## RTMX vs GitHub Projects" in compare
+    assert "## Summary" in compare
+    assert "Jira, Linear" in compare
+    assert "GitHub Projects" in compare
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/docs/guides/compare/"],
+        text=True,
+        timeout=30,
+    )
+    assert "RTMX vs Other Tools" in live
+    assert "RTMX vs Jira" in live
+    assert "RTMX vs Linear" in live
+    assert "RTMX vs GitHub Projects" in live
+
+    spec = (ROOT / "tests" / "e2e" / "compare.spec.ts").read_text()
+    assert "competitive comparison (SITE-023)" in spec
+    assert "SITE-023 AC1 comparison page exists" in spec
+    assert "SITE-023 AC2 compare page positions Jira Linear GitHub Projects" in spec
+    assert "SITE-023 AC3 summary table names Jira Linear GitHub Projects" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
+
 
 
 
