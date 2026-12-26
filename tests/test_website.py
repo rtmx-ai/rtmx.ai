@@ -1340,6 +1340,30 @@ def test_legal_meta_sync() -> None:
     assert "SITE-178 AC3 legal meta omits Requirements Traceability Matrix service" in spec
 
 
+@pytest.mark.req("REQ-SITE-180")
+@pytest.mark.technique_nominal
+def test_show_hn_sync_note() -> None:
+    """SITE-180 Show HN mentions RTMX Sync as the live multiplayer room."""
+    post = (ROOT / "src" / "content" / "docs" / "docs" / "blog" / "show-hn-rtmx.md").read_text()
+    assert "RTMX Sync" in post
+    assert "live multiplayer room" in post
+    assert "Join a Sync room" in post
+    assert "multiplayer" in post.lower()
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/docs/blog/show-hn-rtmx/"],
+        text=True,
+        timeout=30,
+    )
+    assert "live multiplayer room" in live
+    assert "Join a Sync room" in live
+    assert "optional RTMX Sync multiplayer rooms" in live
+
+    spec = (ROOT / "tests" / "e2e" / "show_hn_sync.spec.ts").read_text()
+    assert "Show HN Sync-aware note (SITE-180)" in spec
+    assert "SITE-180 AC1 Show HN mentions Sync as live multiplayer room" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
 
 
