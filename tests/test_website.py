@@ -1364,6 +1364,29 @@ def test_show_hn_sync_note() -> None:
     assert "SITE-180 AC1 Show HN mentions Sync as live multiplayer room" in spec
 
 
+@pytest.mark.req("REQ-SITE-006")
+@pytest.mark.technique_nominal
+def test_dark_theme() -> None:
+    """SITE-006 website uses dark mode by default."""
+    provider = (ROOT / "src" / "components" / "ThemeProvider.astro").read_text()
+    select = (ROOT / "src" / "components" / "ThemeSelect.astro").read_text()
+    cfg = (ROOT / "astro.config.mjs").read_text()
+    css = (ROOT / "src" / "styles" / "custom.css").read_text()
+    assert "dataset.theme = 'dark'" in provider
+    assert "theme selector removed" in provider
+    assert "Dark-only site" in select
+    assert 'setAttribute("data-theme","dark")' in cfg
+    assert "--sl-color-bg: #0a0a0a" in css
+
+    for path in ("https://rtmx.ai/", "https://rtmx.ai/docs/", "https://rtmx.ai/pricing/"):
+        live = subprocess.check_output(["curl", "-fsSL", path], text=True, timeout=30)
+        assert 'data-theme="dark"' in live
+
+    spec = (ROOT / "tests" / "e2e" / "dark_theme.spec.ts").read_text()
+    assert "dark theme default (SITE-006)" in spec
+    assert "SITE-006 AC1 dark theme is active by default" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
 
 
