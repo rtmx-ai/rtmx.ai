@@ -1171,6 +1171,40 @@ def test_form_validation() -> None:
     assert "SITE-021 AC3 pricing form shows success and error states" in spec
 
 
+@pytest.mark.req("REQ-SITE-024")
+@pytest.mark.technique_nominal
+def test_header_nav_component() -> None:
+    """SITE-024 header navigation is a HeaderNav Astro component."""
+    config = (ROOT / "astro.config.mjs").read_text()
+    assert "Header: './src/components/Header.astro'" in config
+    assert "innerHTML" not in config
+
+    header = (ROOT / "src" / "components" / "Header.astro").read_text()
+    assert "import HeaderNav from './HeaderNav.astro'" in header
+    assert "<HeaderNav />" in header
+
+    nav = (ROOT / "src" / "components" / "HeaderNav.astro").read_text()
+    assert 'data-testid="header-nav"' in nav
+    assert 'href="/sync"' in nav
+    assert 'href="/docs"' in nav
+    assert 'href="/docs/blog"' in nav
+    assert 'href="/pricing"' in nav
+
+    live_home = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="header-nav"' in live_home
+    assert 'data-testid="nav-sync"' in live_home
+
+    spec = (ROOT / "tests" / "e2e" / "header.spec.ts").read_text()
+    assert "header nav component (SITE-024)" in spec
+    assert "SITE-024 AC1 Header override renders HeaderNav" in spec
+    assert "SITE-024 AC2 docs header renders HeaderNav" in spec
+    assert "SITE-024 AC3 HeaderNav lists Sync Docs Blog Pricing" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
 
 
