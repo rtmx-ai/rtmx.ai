@@ -1001,6 +1001,68 @@ test.describe('account page', () => {
     await expect(page.locator('#adoption-message')).toContainText(/joined public org rtmx-ai/i);
   });
 
+  test('SITE-144 AC1 Connections intro describes vaulted project-tool OAuth', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'connections');
+    const help = page.getByTestId('connections-vault-help');
+    await expect(help).toBeVisible();
+    await expect(help).toContainText(/Vaulted project-tool/i);
+    await expect(help).toContainText(/Asana/i);
+  });
+
+  test('SITE-144 AC2 Connections copy distinguishes Organizations forge prove', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'connections');
+    const help = page.getByTestId('connections-vault-help');
+    await expect(help).toContainText(/not forge/i);
+    await expect(help).toContainText(/Organizations/i);
+    await expect(help).toContainText(/Prove with GitHub/i);
+  });
+
+  test('SITE-144 AC3 Asana-only Connect CTAs are superseded by later providers', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'connections');
+    await expect(page.getByTestId('connect-asana')).toBeVisible();
+    await expect(page.getByTestId('connect-jira')).toBeVisible();
+    await expect(page.getByTestId('connect-monday')).toBeVisible();
+    await expect(page.getByTestId('connect-gitlab')).toBeVisible();
+    await expect(page.getByTestId('connect-github')).toBeVisible();
+  });
+
+  test('SITE-144 AC4 Playwright covers vault copy and current provider CTAs', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'connections');
+    const help = page.getByTestId('connections-vault-help');
+    await expect(help).toContainText(/Vaulted project-tool/i);
+    await expect(help).toContainText(/not forge/i);
+    await expect(help).toContainText(/Prove with GitHub/i);
+    await expect(page.getByTestId('connect-asana')).toBeVisible();
+    await expect(page.getByTestId('connect-jira')).toBeVisible();
+    await expect(page.getByTestId('connect-monday')).toBeVisible();
+    await expect(page.getByTestId('connect-gitlab')).toBeVisible();
+    await expect(page.getByTestId('connect-github')).toBeVisible();
+  });
+
+  test('Connections vault-only copy (SITE-144)', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'connections');
+    const help = page.getByTestId('connections-vault-help');
+    await expect(help).toContainText(/Vaulted project-tool/i);
+    await expect(help).toContainText(/Asana/i);
+    await expect(help).toContainText(/not forge/i);
+    await expect(help).toContainText(/Prove with GitHub/i);
+    await expect(page.getByTestId('connect-asana')).toBeVisible();
+    await expect(page.getByTestId('connect-jira')).toBeVisible();
+    await expect(page.getByTestId('connect-monday')).toBeVisible();
+    await expect(page.getByTestId('connect-gitlab')).toBeVisible();
+    await expect(page.getByTestId('connect-github')).toBeVisible();
+  });
+
   test('SITE-142/143: Join-first Organizations IA and provenance copy', async ({ page }) => {
     await page.route(/\/orgs$/, async (route) => {
       if (route.request().url().includes('/auth/github')) {

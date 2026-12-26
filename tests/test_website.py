@@ -1070,7 +1070,48 @@ def test_unified_organizations_join_first() -> None:
     assert "SITE-143 AC5 Playwright covers Organizations IA and Join without GitHub" in spec
 
 
+@pytest.mark.req("REQ-SITE-144")
+@pytest.mark.technique_nominal
+def test_connections_vault_copy() -> None:
+    """SITE-144 Asana-only Connect CTAs are historical; vault copy remains."""
+    req = (ROOT / "docs" / "requirements" / "WEBSITE" / "REQ-SITE-144.md").read_text()
+    assert "Historical" in req
+    assert "Superseded by" in req
+    assert "REQ-SITE-155" in req
+    assert "REQ-SITE-156" in req
+    assert "REQ-SITE-157" in req
+
+    account = (ROOT / "src" / "pages" / "account.astro").read_text()
+    assert 'data-testid="connections-vault-help"' in account
+    assert "Vaulted project-tool OAuth" in account
+    assert "This is not forge" in account
+    assert 'data-testid="connect-asana"' in account
+    assert 'data-testid="connect-jira"' in account
+    assert 'data-testid="connect-monday"' in account
+    assert 'data-testid="connect-gitlab"' in account
+    assert 'data-testid="connect-github"' in account
+
+    live_account = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/account/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="connections-vault-help"' in live_account
+    assert "Vaulted project-tool" in live_account
+    assert "This is not forge" in live_account
+    assert 'data-testid="connect-asana"' in live_account
+    assert 'data-testid="connect-github"' in live_account
+
+    spec = (ROOT / "tests" / "e2e" / "account.spec.ts").read_text()
+    assert "Connections vault-only copy (SITE-144)" in spec
+    assert "SITE-144 AC1 Connections intro describes vaulted project-tool OAuth" in spec
+    assert "SITE-144 AC2 Connections copy distinguishes Organizations forge prove" in spec
+    assert "SITE-144 AC3 Asana-only Connect CTAs are superseded by later providers" in spec
+    assert "SITE-144 AC4 Playwright covers vault copy and current provider CTAs" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
+
 
 
 
