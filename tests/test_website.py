@@ -1205,6 +1205,33 @@ def test_header_nav_component() -> None:
     assert "SITE-024 AC3 HeaderNav lists Sync Docs Blog Pricing" in spec
 
 
+@pytest.mark.req("REQ-SITE-005")
+@pytest.mark.technique_nominal
+def test_roadmap_page() -> None:
+    """SITE-005 roadmap page shows phase progress and status indicators."""
+    page = (ROOT / "src" / "pages" / "roadmap.astro").read_text()
+    assert "Project Roadmap" in page
+    assert 'data-sync="overall-pct"' in page
+    assert "data-sync-phase" in page
+    assert 'data-sync="phase-badge"' in page
+    assert "status-complete" in page
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/roadmap/"],
+        text=True,
+        timeout=30,
+    )
+    assert "Project Roadmap" in live
+    assert 'data-sync="overall-pct"' in live
+    assert "data-sync-phase" in live
+
+    spec = (ROOT / "tests" / "e2e" / "roadmap.spec.ts").read_text()
+    assert "roadmap page (SITE-005)" in spec
+    assert "SITE-005 AC1 roadmap page exists" in spec
+    assert "SITE-005 AC2 phase progress visualization with status indicators" in spec
+    assert "SITE-005 AC3 static baseline remains when live overlay is unconfigured" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
 
 
