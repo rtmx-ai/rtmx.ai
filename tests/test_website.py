@@ -1000,7 +1000,39 @@ def test_adoption_recommendations() -> None:
     assert "SITE-133 AC4 Playwright covers adoption recommendations and Join CTA" in spec
 
 
+@pytest.mark.req("REQ-SITE-142")
+@pytest.mark.technique_nominal
+def test_membership_provenance_copy() -> None:
+    """Organizations explain Join vs Prove with GitHub provenance."""
+    account = (ROOT / "src" / "pages" / "account.astro").read_text()
+    assert 'data-testid="org-provenance-help"' in account
+    assert "not necessarily a GitHub" in account
+    assert "no forge membership proof" in account
+    assert "Join does" in account
+    assert "require linking GitHub" in account
+    assert "Prove with GitHub" in account
+    assert "verifies GitHub organization" in account
+
+    live_account = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/account/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-testid="org-provenance-help"' in live_account
+    assert "not necessarily a GitHub" in live_account
+    assert "no forge membership proof" in live_account
+    assert "Prove with GitHub" in live_account
+
+    spec = (ROOT / "tests" / "e2e" / "account.spec.ts").read_text()
+    assert "membership provenance copy (SITE-142)" in spec
+    assert "SITE-142 AC1 provenance help states Sync org is not necessarily a GitHub org" in spec
+    assert "SITE-142 AC2 Join path labeled without requiring GitHub" in spec
+    assert "SITE-142 AC3 Prove with GitHub labeled as membership verification" in spec
+    assert "SITE-142 AC4 E2E asserts both provenance phrases" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
+
 
 
     headers: dict[str, str] = {}

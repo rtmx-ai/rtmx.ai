@@ -858,6 +858,61 @@ test.describe('account page', () => {
     await expect(page.getByTestId('org-membership-list')).toContainText('rtmx-ai');
   });
 
+  test('SITE-142 AC1 provenance help states Sync org is not necessarily a GitHub org', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    const provenance = page.getByTestId('org-provenance-help');
+    await expect(provenance).toBeVisible();
+    await expect(provenance).toContainText(/not necessarily a GitHub/i);
+  });
+
+  test('SITE-142 AC2 Join path labeled without requiring GitHub', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    const provenance = page.getByTestId('org-provenance-help');
+    await expect(provenance).toContainText(/Join/i);
+    await expect(provenance).toContainText(/no forge membership proof/i);
+    await expect(page.getByTestId('adoption-recommendations')).toContainText(
+      /Join does not require linking GitHub/i,
+    );
+  });
+
+  test('SITE-142 AC3 Prove with GitHub labeled as membership verification', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    const provenance = page.getByTestId('org-provenance-help');
+    await expect(provenance).toContainText(/Prove with GitHub/i);
+    await expect(provenance).toContainText(/verifies GitHub organization\s+membership/i);
+    await expect(page.getByTestId('github-affiliation')).toContainText(/Prove with GitHub/i);
+  });
+
+  test('SITE-142 AC4 E2E asserts both provenance phrases', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    const provenance = page.getByTestId('org-provenance-help');
+    await expect(provenance).toContainText(/not necessarily a GitHub/i);
+    await expect(provenance).toContainText(/no forge membership proof/i);
+    await expect(provenance).toContainText(/Prove with GitHub verifies GitHub organization\s+membership/i);
+  });
+
+  test('membership provenance copy (SITE-142)', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    const provenance = page.getByTestId('org-provenance-help');
+    await expect(provenance).toBeVisible();
+    await expect(provenance).toContainText(/not necessarily a GitHub/i);
+    await expect(provenance).toContainText(/no forge membership proof/i);
+    await expect(page.getByTestId('adoption-recommendations')).toContainText(
+      /Join does not require linking GitHub/i,
+    );
+    await expect(provenance).toContainText(/Prove with GitHub verifies GitHub organization\s+membership/i);
+  });
+
   test('SITE-142/143: Join-first Organizations IA and provenance copy', async ({ page }) => {
     await page.route(/\/orgs$/, async (route) => {
       if (route.request().url().includes('/auth/github')) {
