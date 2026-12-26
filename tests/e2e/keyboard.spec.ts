@@ -102,3 +102,60 @@ test.describe('SITE-008 keyboard navigation', () => {
     await expect(page.locator('.carousel-slide.active')).toHaveAttribute('data-index', '0');
   });
 });
+
+test.describe('SITE-020 carousel accessibility', () => {
+  test('SITE-020 AC1 arrow keys change carousel slides', async ({ page }) => {
+    await page.goto('/');
+    const carousel = page.locator('.carousel-container');
+    await carousel.focus();
+    await expect(page.locator('.carousel-slide.active')).toHaveAttribute('data-index', '0');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.carousel-slide.active')).toHaveAttribute('data-index', '1');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('.carousel-slide.active')).toHaveAttribute('data-index', '0');
+  });
+
+  test('SITE-020 AC2 aria-live announces carousel slide changes', async ({ page }) => {
+    await page.goto('/');
+    const live = page.locator('.carousel-live-region');
+    await expect(live).toHaveAttribute('aria-live', 'polite');
+    await expect(live).toContainText(/Slide 1 of 4: rtmx status/i);
+    const carousel = page.locator('.carousel-container');
+    await carousel.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(live).toContainText(/Slide 2 of 4: rtmx backlog/i);
+    await page.keyboard.press('ArrowLeft');
+    await expect(live).toContainText(/Slide 1 of 4: rtmx status/i);
+  });
+
+  test('SITE-020 AC3 dots expose tablist roles and aria-selected', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.carousel-dots')).toHaveAttribute('role', 'tablist');
+    const dots = page.locator('.carousel-dots .dot');
+    await expect(dots).toHaveCount(4);
+    for (let i = 0; i < 4; i += 1) {
+      await expect(dots.nth(i)).toHaveAttribute('role', 'tab');
+    }
+    await expect(page.locator('.carousel-slide').first()).toHaveAttribute('role', 'tabpanel');
+    await expect(dots.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(dots.nth(1)).toHaveAttribute('aria-selected', 'false');
+    const carousel = page.locator('.carousel-container');
+    await carousel.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(dots.nth(0)).toHaveAttribute('aria-selected', 'false');
+    await expect(dots.nth(1)).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('carousel accessibility (SITE-020)', async ({ page }) => {
+    await page.goto('/');
+    const carousel = page.locator('.carousel-container');
+    await carousel.focus();
+    await expect(page.locator('.carousel-slide.active')).toHaveAttribute('data-index', '0');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.carousel-slide.active')).toHaveAttribute('data-index', '1');
+    await expect(page.locator('.carousel-live-region')).toContainText(/Slide 2 of 4: rtmx backlog/i);
+    await expect(page.locator('.carousel-dots')).toHaveAttribute('role', 'tablist');
+    await expect(page.locator('.carousel-dots .dot').nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.carousel-slide.active')).toHaveAttribute('role', 'tabpanel');
+  });
+});

@@ -1110,6 +1110,36 @@ def test_connections_vault_copy() -> None:
     assert "SITE-144 AC4 Playwright covers vault copy and current provider CTAs" in spec
 
 
+@pytest.mark.req("REQ-SITE-020")
+@pytest.mark.technique_nominal
+def test_carousel_accessibility() -> None:
+    """SITE-020 carousel supports arrow keys and ARIA live announcements."""
+    carousel = (ROOT / "src" / "components" / "TerminalCarousel.astro").read_text()
+    assert 'tabindex="0"' in carousel
+    assert "ArrowLeft" in carousel
+    assert "ArrowRight" in carousel
+    assert 'aria-live="polite"' in carousel
+    assert "carousel-live-region" in carousel
+    assert 'role="tabpanel"' in carousel
+    assert 'role="tablist"' in carousel
+    assert "aria-selected" in carousel
+
+    live = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/"],
+        text=True,
+        timeout=30,
+    )
+    assert "carousel-live-region" in live
+    assert 'aria-live="polite"' in live
+    assert "ArrowRight" in live
+
+    spec = (ROOT / "tests" / "e2e" / "keyboard.spec.ts").read_text()
+    assert "carousel accessibility (SITE-020)" in spec
+    assert "SITE-020 AC1 arrow keys change carousel slides" in spec
+    assert "SITE-020 AC2 aria-live announces carousel slide changes" in spec
+    assert "SITE-020 AC3 dots expose tablist roles and aria-selected" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
 
 
