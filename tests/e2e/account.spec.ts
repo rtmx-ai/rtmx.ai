@@ -913,6 +913,94 @@ test.describe('account page', () => {
     await expect(provenance).toContainText(/Prove with GitHub verifies GitHub organization\s+membership/i);
   });
 
+  test('SITE-143 AC1 tab strip is Profile, Organizations, Connections, and Billing', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await expect(page.locator('.account-tab[data-tab="profile"]')).toBeVisible();
+    await expect(page.locator('.account-tab[data-tab="organizations"]')).toBeVisible();
+    await expect(page.locator('.account-tab[data-tab="connections"]')).toBeVisible();
+    await expect(page.getByTestId('account-billing-link')).toBeVisible();
+    await expect(page.getByTestId('account-billing-link')).toHaveAttribute('href', '/billing/manage');
+  });
+
+  test('SITE-143 AC2 no top-level adoption or GitHub tabs', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await expect(page.locator('.account-tab[data-tab="adoption"]')).toHaveCount(0);
+    await expect(page.locator('.account-tab[data-tab="github"]')).toHaveCount(0);
+    await expect(page.locator('[data-tab="adoption"]')).toHaveCount(0);
+    await expect(page.locator('[data-tab="github"]')).toHaveCount(0);
+  });
+
+  test('SITE-143 AC3 Organizations sections are Your orgs then Join then Prove with GitHub', async ({ page }) => {
+    await stubSignedInAdoption133(page);
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    const headings = page.locator('#panel-organizations .account-subsection-title');
+    await expect(headings).toHaveText(['Your Sync orgs', 'Join a public Sync org', 'Prove with GitHub']);
+  });
+
+  test('SITE-143 AC4 Join CTA works without linking GitHub', async ({ page }) => {
+    let joined = false;
+    await stubSignedInAdoption133(page, {
+      onJoin: () => {
+        joined = true;
+      },
+    });
+    await page.goto('/account');
+    await selectAccountTab(page, 'organizations');
+    await expect(page.getByTestId('account-identity')).toContainText(/GitHub not linked/i);
+    await page.getByTestId('adopt-join-rtmx-ai').click();
+    await expect.poll(() => joined).toBe(true);
+    await expect(page).toHaveURL(/\/account/);
+    await expect(page.locator('#adoption-message')).toContainText(/joined public org rtmx-ai/i);
+    await expect(page.getByTestId('org-membership-list')).toContainText('rtmx-ai');
+  });
+
+  test('SITE-143 AC5 Playwright covers Organizations IA and Join without GitHub', async ({ page }) => {
+    let joined = false;
+    await stubSignedInAdoption133(page, {
+      onJoin: () => {
+        joined = true;
+      },
+    });
+    await page.goto('/account');
+    await expect(page.locator('.account-tab[data-tab="organizations"]')).toBeVisible();
+    await expect(page.locator('.account-tab[data-tab="adoption"]')).toHaveCount(0);
+    await expect(page.locator('.account-tab[data-tab="github"]')).toHaveCount(0);
+    await selectAccountTab(page, 'organizations');
+    const headings = page.locator('#panel-organizations .account-subsection-title');
+    await expect(headings).toHaveText(['Your Sync orgs', 'Join a public Sync org', 'Prove with GitHub']);
+    await expect(page.getByTestId('account-identity')).toContainText(/GitHub not linked/i);
+    await page.getByTestId('adopt-join-rtmx-ai').click();
+    await expect.poll(() => joined).toBe(true);
+    await expect(page.locator('#adoption-message')).toContainText(/joined public org rtmx-ai/i);
+  });
+
+  test('unified Organizations Join-first (SITE-143)', async ({ page }) => {
+    let joined = false;
+    await stubSignedInAdoption133(page, {
+      onJoin: () => {
+        joined = true;
+      },
+    });
+    await page.goto('/account');
+    await expect(page.locator('.account-tab[data-tab="profile"]')).toBeVisible();
+    await expect(page.locator('.account-tab[data-tab="organizations"]')).toBeVisible();
+    await expect(page.locator('.account-tab[data-tab="connections"]')).toBeVisible();
+    await expect(page.getByTestId('account-billing-link')).toBeVisible();
+    await expect(page.locator('.account-tab[data-tab="adoption"]')).toHaveCount(0);
+    await expect(page.locator('.account-tab[data-tab="github"]')).toHaveCount(0);
+    await selectAccountTab(page, 'organizations');
+    const headings = page.locator('#panel-organizations .account-subsection-title');
+    await expect(headings).toHaveText(['Your Sync orgs', 'Join a public Sync org', 'Prove with GitHub']);
+    await expect(page.getByTestId('account-identity')).toContainText(/GitHub not linked/i);
+    await page.getByTestId('adopt-join-rtmx-ai').click();
+    await expect.poll(() => joined).toBe(true);
+    await expect(page).toHaveURL(/\/account/);
+    await expect(page.locator('#adoption-message')).toContainText(/joined public org rtmx-ai/i);
+  });
+
   test('SITE-142/143: Join-first Organizations IA and provenance copy', async ({ page }) => {
     await page.route(/\/orgs$/, async (route) => {
       if (route.request().url().includes('/auth/github')) {

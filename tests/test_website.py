@@ -1031,7 +1031,47 @@ def test_membership_provenance_copy() -> None:
     assert "SITE-142 AC4 E2E asserts both provenance phrases" in spec
 
 
+@pytest.mark.req("REQ-SITE-143")
+@pytest.mark.technique_nominal
+def test_unified_organizations_join_first() -> None:
+    """Account uses one Organizations tab and Join works without GitHub."""
+    account = (ROOT / "src" / "pages" / "account.astro").read_text()
+    assert 'data-tab="profile"' in account
+    assert 'data-tab="organizations"' in account
+    assert 'data-tab="connections"' in account
+    assert 'data-testid="account-billing-link"' in account
+    assert 'data-tab="adoption"' not in account
+    assert 'data-tab="github"' not in account
+    assert "Your Sync orgs" in account
+    assert "Join a public Sync org" in account
+    assert "Prove with GitHub" in account
+    assert "Join does" in account
+    assert "require linking GitHub" in account
+
+    live_account = subprocess.check_output(
+        ["curl", "-fsSL", "https://rtmx.ai/account/"],
+        text=True,
+        timeout=30,
+    )
+    assert 'data-tab="organizations"' in live_account
+    assert 'data-tab="connections"' in live_account
+    assert 'data-testid="account-billing-link"' in live_account
+    assert 'data-tab="adoption"' not in live_account
+    assert 'data-tab="github"' not in live_account
+    assert "Your Sync orgs" in live_account
+    assert "Join a public Sync org" in live_account
+
+    spec = (ROOT / "tests" / "e2e" / "account.spec.ts").read_text()
+    assert "unified Organizations Join-first (SITE-143)" in spec
+    assert "SITE-143 AC1 tab strip is Profile, Organizations, Connections, and Billing" in spec
+    assert "SITE-143 AC2 no top-level adoption or GitHub tabs" in spec
+    assert "SITE-143 AC3 Organizations sections are Your orgs then Join then Prove with GitHub" in spec
+    assert "SITE-143 AC4 Join CTA works without linking GitHub" in spec
+    assert "SITE-143 AC5 Playwright covers Organizations IA and Join without GitHub" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
+
 
 
 
