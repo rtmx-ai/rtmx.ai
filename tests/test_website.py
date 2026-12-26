@@ -1261,7 +1261,40 @@ def test_competitive_comparison() -> None:
     assert "SITE-023 AC3 summary table names Jira Linear GitHub Projects" in spec
 
 
+@pytest.mark.req("REQ-SITE-017")
+@pytest.mark.technique_nominal
+def test_audience_pages() -> None:
+    """SITE-017 distinct audience pages for developers, enterprise, and defense."""
+    guides = ROOT / "src" / "content" / "docs" / "docs" / "guides"
+    developers = (guides / "for-developers.md").read_text()
+    enterprise = (guides / "for-enterprise.md").read_text()
+    defense = (guides / "for-defense.md").read_text()
+    assert "title: RTMX for Developers" in developers
+    assert "title: RTMX for Enterprise" in enterprise
+    assert "title: RTMX for Defense & Government" in defense
+
+    config = (ROOT / "astro.config.mjs").read_text()
+    assert "docs/guides/for-developers" in config
+    assert "docs/guides/for-enterprise" in config
+    assert "docs/guides/for-defense" in config
+
+    for path, needle in (
+        ("https://rtmx.ai/docs/guides/for-developers/", "RTMX for Developers"),
+        ("https://rtmx.ai/docs/guides/for-enterprise/", "RTMX for Enterprise"),
+        ("https://rtmx.ai/docs/guides/for-defense/", "RTMX for Defense"),
+    ):
+        live = subprocess.check_output(["curl", "-fsSL", path], text=True, timeout=30)
+        assert needle in live
+
+    spec = (ROOT / "tests" / "e2e" / "audience.spec.ts").read_text()
+    assert "audience pages (SITE-017)" in spec
+    assert "SITE-017 AC1 developers audience page exists" in spec
+    assert "SITE-017 AC2 enterprise audience page exists" in spec
+    assert "SITE-017 AC3 defense audience page exists" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
+
 
 
 
