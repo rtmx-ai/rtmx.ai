@@ -1387,6 +1387,38 @@ def test_dark_theme() -> None:
     assert "SITE-006 AC1 dark theme is active by default" in spec
 
 
+@pytest.mark.req("REQ-SITE-022")
+@pytest.mark.technique_nominal
+def test_community_links() -> None:
+    """SITE-022 community channels are linked from footers and docs sidebar."""
+    hero = (ROOT / "src" / "components" / "Hero.astro").read_text()
+    pricing = (ROOT / "src" / "pages" / "pricing.astro").read_text()
+    cfg = (ROOT / "astro.config.mjs").read_text()
+    assert 'aria-label="Community links"' in hero
+    assert "https://github.com/rtmx-ai/rtmx/issues" in hero
+    assert "https://github.com/rtmx-ai/rtmx/releases" in hero
+    assert "mailto:dev@rtmx.ai" in hero
+    assert 'aria-label="Community links"' in pricing
+    assert "label: 'Community'" in cfg
+    assert "https://github.com/rtmx-ai/rtmx/issues" in cfg
+    assert "https://github.com/rtmx-ai/rtmx/releases" in cfg
+
+    home = subprocess.check_output(["curl", "-fsSL", "https://rtmx.ai/"], text=True, timeout=30)
+    assert "Community links" in home
+    assert "https://github.com/rtmx-ai/rtmx/issues" in home
+    assert "https://github.com/rtmx-ai/rtmx/releases" in home
+
+    docs = subprocess.check_output(["curl", "-fsSL", "https://rtmx.ai/docs/"], text=True, timeout=30)
+    assert "Community" in docs
+    assert "https://github.com/rtmx-ai/rtmx/issues" in docs
+    assert "https://github.com/rtmx-ai/rtmx/releases" in docs
+
+    spec = (ROOT / "tests" / "e2e" / "community.spec.ts").read_text()
+    assert "community links (SITE-022)" in spec
+    assert "SITE-022 AC1 home footer shows community links" in spec
+    assert "SITE-022 AC2 docs sidebar Community lists Issues and Releases" in spec
+
+
 def _parse_headers_file(text: str) -> dict[str, str]:
 
 
